@@ -1,0 +1,30 @@
+# Compiled Java & Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+.mvn/timing.properties
+!.mvn/wrapper/maven-wrapper.jar
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+*.local
+playwright-report/
+test-results/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+logs/
+*.log

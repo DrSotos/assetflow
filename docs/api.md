@@ -1,0 +1,43 @@
+# REST API guide
+
+API routes start with `/api/v1`. The deployed application serves the generated OpenAPI specification at `/v3/api-docs` and the interactive Swagger UI at `/swagger-ui.html`. Use the same origin as the application.
+
+## Sign in and read the asset list
+
+Send JSON containing `usernameOrEmail` and `password` to `POST /api/v1/auth/login`. The response contains an `accessToken`, a `refreshToken`, the access-token lifetime and the user's roles and permissions. In Swagger UI, use **Authorize** with the access token. For other clients, send the header `Authorization: Bearer <access-token>`.
+
+```bash
+curl -H "Authorization: Bearer $ACCESS_TOKEN" \
+  "http://localhost:3000/api/v1/assets?page=0&size=20&sort=name,asc&status=AVAILABLE"
+```
+
+Use the latest refresh token with `POST /api/v1/auth/refresh` to receive a new token pair. Send the refresh token in the body and the access token in the authorization header to `POST /api/v1/auth/logout` to revoke the refresh token. An already issued access token can remain valid until its expiry. The frontend handles renewal automatically.
+
+## Resource groups
+
+| Path under `/api/v1` | Operations |
+| --- | --- |
+| `/auth` | Login, refresh, logout, current profile and password change |
+| `/assets`, `/asset-categories` | Inventory, category lookup, status changes, history and CSV export |
+| `/employees`, `/departments`, `/locations` | Employee records and organization data |
+| `/assignments` | Active and historical assignments, issue, return and transfer |
+| `/maintenance` | Create, update and complete maintenance requests |
+| `/licenses` | License details, expiring licenses, seat allocations and revocation |
+| `/dashboard`, `/reports` | Operational counts, summaries and CSV reports |
+| `/notifications` | List notifications, unread count and mark as read |
+| `/audit-logs` | Filter and inspect recorded audit events |
+| `/users`, `/roles`, `/permissions` | User account administration and role definitions |
+
+Paged responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. List routes accept zero-based pages and route-specific filters. Check Swagger for the supported parameters.
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid request or field validation failure |
+| `401` | Authentication is missing or invalid |
+| `403` | The account lacks permission for the operation or resource |
+| `404` | Resource not found |
+| `409` | Conflict with current data, such as a duplicate asset tag |
+| `422` | The operation violates a domain rule |
+| `429` | Authentication rate limit reached |
+
+API errors include a machine-readable `code` and a human-readable `message`. Field validation responses include `fieldErrors`. Export requests return CSV.

@@ -1,0 +1,18 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    clean-disabled: true
+
+app:
+  jwt:
+    secret: test-only-jwt-signing-key-for-assetflow-spring-integration-tests
+  security:
+    encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+
+logging:
+  level:
+    com.assetflow: DEBUG
+    org.testcontainers: INFO

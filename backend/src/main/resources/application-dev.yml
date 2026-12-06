@@ -1,0 +1,18 @@
+spring:
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-jwt-secret-key-must-be-at-least-64-characters-long-change-in-prod}
+  security:
+    encryption-key: ${APP_ENCRYPTION_KEY:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+
+logging:
+  level:
+    com.assetflow: DEBUG
+    org.springframework.security: INFO
+    org.flywaydb: INFO

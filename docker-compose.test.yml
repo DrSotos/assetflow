@@ -1,0 +1,47 @@
+name: assetflow-e2e
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: assetflow_e2e
+      POSTGRES_USER: assetflow_e2e
+      POSTGRES_PASSWORD: local_e2e_only
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U assetflow_e2e -d assetflow_e2e]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    command:
+      - sh
+      - -ec
+      - cp -R /source/src /source/pom.xml . && exec mvn -B -Dmaven.test.skip=true spring-boot:run
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/assetflow_e2e
+      POSTGRES_USER: assetflow_e2e
+      POSTGRES_PASSWORD: local_e2e_only
+      CORS_ALLOWED_ORIGINS: http://127.0.0.1:15173
+    ports:
+      - 127.0.0.1:18080:8080
+    volumes:
+      - ./backend:/source:ro
+      - maven-cache:/root/.m2/repository
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, curl, -fsS, http://localhost:8080/actuator/health/readiness]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+
+volumes:
+  maven-cache:

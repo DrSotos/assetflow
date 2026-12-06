@@ -1,0 +1,53 @@
+package com.assetflow.assignment.repository;
+
+import com.assetflow.assignment.entity.AssetAssignment;
+import com.assetflow.assignment.entity.AssignmentStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment, UUID> {
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "employee.department", "assignedByUser", "returnedByUser"})
+    Optional<AssetAssignment> findWithDetailsById(UUID id);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "employee.department", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findByStatusOrderByCreatedAtDesc(AssignmentStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "employee.department", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findByStatusNotOrderByCreatedAtDesc(AssignmentStatus status, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "employee.department", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findAllByOrderByCreatedAtDesc(Pageable pageable);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findByAssetIdOrderByCreatedAtDesc(UUID assetId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findByEmployeeIdOrderByCreatedAtDesc(UUID employeeId, Pageable pageable);
+
+    Optional<AssetAssignment> findByAssetIdAndStatus(UUID assetId, AssignmentStatus status);
+
+    boolean existsByAssetIdAndStatus(UUID assetId, AssignmentStatus status);
+
+    boolean existsByEmployeeIdAndStatus(UUID employeeId, AssignmentStatus status);
+
+    boolean existsByAssetId(UUID assetId);
+
+    @Query("""
+            SELECT FUNCTION('TO_CHAR', a.assignmentDate, 'YYYY-MM') AS month, COUNT(a)
+            FROM AssetAssignment a
+            WHERE a.assignmentDate >= :fromDate
+            GROUP BY FUNCTION('TO_CHAR', a.assignmentDate, 'YYYY-MM')
+            ORDER BY month ASC
+            """)
+    List<Object[]> countMonthlyAssignmentsSince(@Param("fromDate") LocalDate fromDate);
+}

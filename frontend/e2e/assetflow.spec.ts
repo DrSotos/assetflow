@@ -1,0 +1,271 @@
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+const demoPassword = 'AssetFlowDev!2026';
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
+const navigate = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main navigation' })
+  .getByRole('link', { name, exact: true }).click();
+const dialog = (page: Page) => page.getByRole('dialog');
+const field = (page: Page, name: string) => dialog(page).getByLabel(name, { exact: true });
+
+async function signIn(page: Page, username: string, password = demoPassword) {
+  await page.getByLabel('Username or email').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await button(page, 'Sign in').click();
+}
+
+async function submitDialog(page: Page, label = 'Save changes') {
+  await dialog(page).getByRole('button', { name: label, exact: true }).click();
+  await expect(dialog(page)).toBeHidden();
+}
+
+async function chooseMatchingOption(page: Page, name: string, match: RegExp) {
+  const select = field(page, name);
+  const option = select.getByRole('option', { name: match });
+  await expect(option).toBeAttached();
+  const value = await option.getAttribute('value');
+  if (!value) throw new Error(`The ${name} option has no identifier`);
+  await select.selectOption(value);
+}
+
+test('two tabs share one successful refresh and sign-out returns to sign-in', async ({ page, context }) => {
+  await page.goto('/dashboard');
+  await expect(heading(page, 'Sign in')).toBeVisible();
+
+  await signIn(page, 'admin', 'IncorrectPassword');
+  await expect(page.getByRole('alert')).toHaveText('Invalid username/email or password');
+  await signIn(page, 'admin');
+  await expect(heading(page, 'Dashboard')).toBeVisible();
+  await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+
+  const secondTab = await context.newPage();
+  await secondTab.goto('/dashboard');
+  await expect(secondTab.getByText('Total assets', { exact: true })).toBeVisible();
+
+  const unauthorizedProfiles = [page, secondTab].map(tab => tab.waitForResponse(response =>
+    response.url().endsWith('/api/v1/auth/me') && response.status() === 401));
+  let refreshRequests = 0;
+  for (const tab of [page, secondTab]) {
+    await tab.route('**/api/v1/auth/refresh', async route => {
+      refreshRequests++;
+      await Promise.all(unauthorizedProfiles);
+      await route.continue();
+    });
+  }
+
+  const previousRefreshToken = await page.evaluate(() => {
+    localStorage.setItem('assetflow_access_token', 'expired-test-session');
+    return localStorage.getItem('assetflow_refresh_token');
+  });
+  await Promise.all([page.reload(), secondTab.reload()]);
+  await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+  await expect(secondTab.getByText('Total assets', { exact: true })).toBeVisible();
+  expect(refreshRequests).toBe(1);
+  const rotatedRefreshToken = await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'));
+  expect(rotatedRefreshToken).toBeTruthy();
+  expect(rotatedRefreshToken).not.toBe(previousRefreshToken);
+  await secondTab.close();
+
+  await button(page, 'Sign out').click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'))).toBeNull();
+  await page.goto('/dashboard');
+  await expect(heading(page, 'Sign in')).toBeVisible();
+});
+
+test('employee self-service and API permissions also hold on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await signIn(page, 'employee');
+  await expect(heading(page, 'My equipment')).toBeVisible();
+  await expect(heading(page, 'Assigned equipment')).toBeVisible();
+
+  await page.goto('/assets');
+  await expect(heading(page, 'Access restricted')).toBeVisible();
+  await button(page, 'Toggle navigation').click();
+  const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(navigation.getByRole('link', { name: 'Assets', exact: true })).toHaveCount(0);
+  await navigate(page, 'My equipment');
+  await expect(heading(page, 'My equipment')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  const status = await page.evaluate(async () => {
+    const accessToken = localStorage.getItem('assetflow_access_token');
+    const response = await fetch('/api/v1/users', { headers: { Authorization: `Bearer ${accessToken}` } });
+    return response.status;
+  });
+  expect(status).toBe(403);
+});
+
+test('equipment, maintenance, licensing and reporting persist through the API', async ({ page }) => {
+  const id = randomUUID().slice(0, 8);
+  const employee = `QA Tester-${id}`;
+  const asset = `QA Laptop ${id}`;
+  const assetTag = `QA-${id}`.toUpperCase();
+  const maintenanceRecord = `QA Repair ${id}`;
+  const license = `QA Software ${id}`;
+  const assetRow = () => page.getByRole('row').filter({ hasText: assetTag });
+
+  await page.goto('/');
+  await signIn(page, 'admin');
+  await expect(heading(page, 'Dashboard')).toBeVisible();
+
+  await test.step('create and edit the employee and equipment', async () => {
+    await navigate(page, 'Employees');
+    await button(page, 'Add employee').click();
+    await field(page, 'Employee code').fill(`EMP-${id}`);
+    await field(page, 'First name').fill('QA');
+    await field(page, 'Last name').fill(`Tester-${id}`);
+    await field(page, 'Job title').fill('Analyst');
+    await field(page, 'Work email').fill(`qa-${id}@example.test`);
+    await chooseMatchingOption(page, 'Department', /^Engineering$/);
+    await field(page, 'Hire date').fill('2025-01-15');
+    await submitDialog(page);
+    await page.getByRole('link', { name: employee, exact: true }).click();
+    await button(page, 'Edit employee').click();
+    await field(page, 'Job title').fill('Inventory analyst');
+    await submitDialog(page);
+    await expect(page.getByText('Inventory analyst', { exact: true })).toBeVisible();
+
+    await navigate(page, 'Assets');
+    await button(page, 'Add asset').click();
+    await field(page, 'Asset tag').fill(assetTag);
+    await field(page, 'Name').fill(asset);
+    await chooseMatchingOption(page, 'Category', /^Laptops$/);
+    await field(page, 'Manufacturer').fill('QA Vendor');
+    await field(page, 'Model').fill('QA Model');
+    await submitDialog(page);
+    await page.getByRole('link', { name: asset, exact: true }).click();
+    await button(page, 'Edit asset').click();
+    await field(page, 'Serial number').fill(`SN-${id}`);
+    await submitDialog(page);
+    await page.reload();
+    await expect(page.getByText(`SN-${id}`, { exact: true })).toBeVisible();
+  });
+
+  await test.step('assign, transfer and return the asset', async () => {
+    await navigate(page, 'Assignments');
+    await button(page, 'Assign equipment').click();
+    await chooseMatchingOption(page, 'Available asset', new RegExp(assetTag));
+    await chooseMatchingOption(page, 'Employee', new RegExp(employee));
+    await dialog(page).getByRole('button', { name: 'Review assignment' }).click();
+    await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toContainText(employee);
+    await submitDialog(page, 'Assign equipment');
+    await expect(assetRow()).toContainText(employee);
+    await assetRow().getByRole('button', { name: 'Transfer', exact: true }).click();
+    await chooseMatchingOption(page, 'New employee', /Elena Papadopoulou/);
+    await submitDialog(page, 'Confirm transfer');
+    await expect(assetRow()).toContainText('Elena Papadopoulou');
+    await assetRow().getByRole('button', { name: 'Return', exact: true }).click();
+    await field(page, 'Return condition').selectOption('GOOD');
+    await submitDialog(page, 'Confirm return');
+    await page.getByRole('link', { name: 'View history', exact: true }).click();
+    await expect(heading(page, 'Assignment history')).toBeVisible();
+    await expect(assetRow()).toHaveCount(2);
+  });
+
+  await test.step('report and complete maintenance', async () => {
+    await navigate(page, 'Maintenance');
+    await button(page, 'Report issue').click();
+    await chooseMatchingOption(page, 'Asset', new RegExp(assetTag));
+    await field(page, 'Issue title').fill(maintenanceRecord);
+    await field(page, 'Description').fill('Verify the complete repair workflow');
+    await submitDialog(page);
+    await page.getByRole('link', { name: maintenanceRecord, exact: true }).click();
+    await button(page, 'Start repair').click();
+    await submitDialog(page, 'Start repair');
+    await button(page, 'Complete repair').click();
+    await field(page, 'Post-repair condition').selectOption('GOOD');
+    await submitDialog(page, 'Complete repair');
+    await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
+  });
+
+  await test.step('allocate and revoke the only license seat', async () => {
+    await navigate(page, 'Software licenses');
+    await button(page, 'Add license').click();
+    await field(page, 'Software').fill(license);
+    await field(page, 'Vendor').fill('QA Vendor');
+    await field(page, 'Purchase date').fill('2025-01-15');
+    await submitDialog(page);
+    await page.getByRole('link', { name: license, exact: true }).click();
+    await button(page, 'Allocate seat').click();
+    await chooseMatchingOption(page, 'Employee', new RegExp(employee));
+    await submitDialog(page, 'Allocate seat');
+    await expect(button(page, 'Allocate seat')).toHaveCount(0);
+    await button(page, 'Revoke seat').click();
+    await submitDialog(page, 'Revoke seat');
+    await expect(page.getByText('REVOKED', { exact: true })).toBeVisible();
+    await expect(button(page, 'Allocate seat')).toBeVisible();
+  });
+
+  await test.step('read the report and download the real CSV', async () => {
+    await navigate(page, 'Reports');
+    await expect(page.getByText('Asset purchase value', { exact: true })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await button(page, 'Export CSV').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('asset-breakdown.csv');
+    const csv = await readFile(await file.path(), 'utf8');
+    expect(csv).toMatch(/^Dimension,Label,Count/);
+    expect(csv).toContain('Category,Laptops,');
+  });
+
+  await test.step('clear the maintenance notifications', async () => {
+    await page.getByRole('link', { name: /^Notifications/ }).click();
+    await expect(heading(page, 'Notifications')).toBeVisible();
+    await expect(button(page, 'Mark all as read')).toBeEnabled();
+    await button(page, 'Mark all as read').click();
+    await expect(button(page, 'Mark all as read')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Mark as read', exact: true })).toHaveCount(0);
+  });
+});
+
+test('organization changes, user administration and audit records are saved', async ({ page }) => {
+  const id = randomUUID().slice(0, 8);
+  const department = `QA Department ${id}`;
+  const location = `QA Location ${id}`;
+  const username = `qa.${id}`;
+
+  await page.goto('/');
+  await signIn(page, 'admin');
+
+  await navigate(page, 'Departments');
+  await button(page, 'Add department').click();
+  await field(page, 'Department code').fill(`QA-${id}`);
+  await field(page, 'Name').fill(department);
+  await submitDialog(page);
+  await expect(page.getByRole('cell', { name: department, exact: true })).toBeVisible();
+
+  await navigate(page, 'Locations');
+  await button(page, 'Add location').click();
+  await field(page, 'Name').fill(location);
+  await submitDialog(page);
+  const locationRow = page.getByRole('row').filter({ hasText: location });
+  await locationRow.getByRole('button', { name: 'Edit', exact: true }).click();
+  await field(page, 'Building').fill('QA Building');
+  await submitDialog(page);
+  await expect(locationRow).toContainText('QA Building');
+
+  await navigate(page, 'Settings');
+  await button(page, 'Add user').click();
+  await field(page, 'Username').fill(username);
+  await field(page, 'Initial password').fill('QATestInitial!2026');
+  await field(page, 'Email').fill(`${username}@example.test`);
+  await dialog(page).getByRole('checkbox', { name: 'Employee', exact: true }).check();
+  await submitDialog(page);
+  await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Reset password' }).click();
+  await field(page, 'New password').fill('QATestReset!2026');
+  await submitDialog(page, 'Reset password');
+
+  await navigate(page, 'Audit log');
+  await button(page, `Administrator reset password for user ${username}`).click();
+  await expect(dialog(page)).toContainText('USER_PASSWORD_RESET');
+  await dialog(page).getByRole('button', { name: 'Close modal' }).click();
+
+  await button(page, 'Sign out').click();
+  await signIn(page, username, 'QATestReset!2026');
+  await expect(heading(page, 'My equipment')).toBeVisible();
+});

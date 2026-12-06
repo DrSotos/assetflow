@@ -1,0 +1,110 @@
+name: Verify and deliver
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: mvn -B --no-transfer-progress -f backend/pom.xml verify
+
+  delivery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      ASSETFLOW_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm test
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Build and start the isolated delivery stack
+        run: docker compose --env-file .env.example -p assetflow-ci up --build -d --wait --wait-timeout 180
+      - name: Verify the gateway and SPA entry points
+        run: |
+          for endpoint in /actuator/health/readiness /v3/api-docs /swagger-ui/index.html /assets; do
+            status=$(curl --fail --silent --show-error --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:3000$endpoint")
+            if [ "$status" != 200 ]; then
+              echo "$endpoint returned HTTP $status" >&2
+              exit 1
+            fi
+          done
+      - name: Test the packaged frontend and API in Chromium
+        run: npm run test:e2e
+        working-directory: frontend
+        env:
+          ASSETFLOW_E2E_BASE_URL: http://127.0.0.1:3000
+      - name: Save verified release images
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: docker image save assetflow-api:local assetflow-web:local | gzip -1 > assetflow-images.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: assetflow-images
+          path: assetflow-images.tar.gz
+          retention-days: 2
+          compression-level: 0
+      - name: Print Compose logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example -p assetflow-ci logs --no-color
+      - name: Remove the disposable stack
+        if: always()
+        run: docker compose --env-file .env.example -p assetflow-ci down --volumes
+
+  publish:
+    needs: [backend, delivery]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: assetflow-images
+      - name: Publish the verified images to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]; then
+            echo 'Use a version tag such as v1.2.3 or v1.2.3-rc.1.' >&2
+            exit 1
+          fi
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker image load --input assetflow-images.tar.gz
+          namespace="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for service in api web; do
+            target="$namespace-$service:$GITHUB_REF_NAME"
+            docker image tag "assetflow-$service:local" "$target"
+            docker image push "$target"
+          done
