@@ -10,6 +10,7 @@ LABEL org.opencontainers.image.source=$SOURCE_URL
 RUN addgroup -S assetflow && adduser -S -G assetflow assetflow
 WORKDIR /app
 COPY --from=build /app/target/assetflow-backend-*.jar /app/app.jar
+COPY start.sh /app/start.sh
 USER assetflow
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+ENTRYPOINT ["/bin/sh", "/app/start.sh"]

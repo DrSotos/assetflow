@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 5
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

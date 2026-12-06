@@ -11,7 +11,7 @@ The backend suites verify validation, authentication, authorization, migrations 
 | Area | Remaining work |
 | --- | --- |
 | Hosted CI and registry | Put the project at the root of its GitHub repository and observe the first Actions run and tagged GHCR publish under the repository's permissions. |
-| Production initialization | Choose and implement the first-admin provisioning process for a fresh environment outside the development profile. |
+| Production initialization | Configure the one-time administrator bootstrap and verify first sign-in in the hosted environment. |
 | Operations | Select a deployment target, configure TLS and runtime secrets, and exercise backup and restore with that environment. |
 | Multi-instance authentication | Move rate-limit state to a shared store or apply a shared policy at the gateway before running multiple API replicas. The current limiter tracks requests independently within each API process. |
 | Spreadsheet exports | Add spreadsheet-safe formatting for user-provided text in asset and report exports. |

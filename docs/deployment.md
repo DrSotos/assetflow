@@ -43,7 +43,7 @@ docker compose up -d --no-build --wait
 ## Preparing a production environment
 
 1. Set a non-development Spring profile and supply unique runtime values for `POSTGRES_PASSWORD`, `JWT_SECRET` and `APP_ENCRYPTION_KEY`. The signing secret needs at least 32 bytes. The encryption key must decode from Base64 to exactly 32 bytes. Preserve the encryption key when moving the database so stored license keys remain readable.
-2. Provision the first super admin through an approved provisioning process. Flyway creates the roles in a fresh production database. The sample user and asset seeding runs under the `dev` profile.
+2. On a fresh database, start the `production` profile with `ASSETFLOW_BOOTSTRAP_ADMIN_EMAIL` and a unique `ASSETFLOW_BOOTSTRAP_ADMIN_PASSWORD` to create the `admin` account. Flyway creates the roles first. Remove the bootstrap password from the deployment configuration after the first sign-in and rotate the account password. The sample user and asset seeding runs under the `dev` profile.
 3. Put an HTTPS reverse proxy or ingress in front of the web service. Keep PostgreSQL and the API private. Configure production origins and trusted proxy handling at the deployment boundary. Decide whether to expose Swagger and health routes to external users.
 4. Back up PostgreSQL and verify a restore before a release with a schema migration. Flyway applies pending migrations at startup. A database restore may be needed when rolling back across a schema change.
 
@@ -53,3 +53,11 @@ To take a custom-format backup from the Compose database, write the dump in the 
 docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -f /tmp/assetflow.dump "$POSTGRES_DB"'
 docker compose cp postgres:/tmp/assetflow.dump ./assetflow.dump
 ```
+
+## Vercel and Render preview
+
+The [Render Blueprint](../render.yaml) creates a Docker web service and PostgreSQL in the same region. It generates the signing key, encryption key and initial admin password in Render. Supply the administrator email and set `CORS_ALLOWED_ORIGINS` to the canonical Vercel URL, including `https://` and excluding any trailing slash. The administrator signs in as `admin` using the bootstrap password stored in Render.
+
+Import the same GitHub repository in Vercel with `frontend` as the root directory. Set `VITE_API_BASE_URL` to the Render API origin followed by `/api/v1` and deploy. Vite reads this public setting at build time. The [Vercel configuration](../frontend/vercel.json) handles direct navigation to frontend routes.
+
+The Blueprint selects the free plans for a preview with disposable data. Free Render PostgreSQL expires after 30 days. [Render free plan limits](https://render.com/docs/free)
