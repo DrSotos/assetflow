@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/ui/Feedback';
 import { assetConditions, assetStatuses } from '@/lib/domain';
 import { downloadBlob, formatCurrency, formatDate } from '@/lib/utils';
 import { extractErrorMessage } from '@/services/apiClient';
-import { assetService, type AssetPayload } from '@/services/domainServices';
+import { assetService, type AssetListParams, type AssetPayload } from '@/services/domainServices';
 import type { AssetCondition, AssetResponse, AssetStatus, AssignmentResponse, MaintenanceResponse } from '@/types/api';
 
 function useAssetEditor(row?: AssetResponse) {
@@ -106,7 +106,7 @@ export function Assets() {
   const { categories, editor } = useAssetEditor();
   const departments = useQuery({ queryKey: ['departments', 'options'], queryFn: () => allOptions(departmentLookup), enabled: hasPermission('DEPARTMENT_READ') });
   const locations = useQuery({ queryKey: ['locations', 'options'], queryFn: () => allOptions(locationLookup), enabled: hasPermission('LOCATION_READ') });
-  const filters = { search, status, condition, category, departmentId, locationId, sort };
+  const filters: AssetListParams = { search, status, condition, category, departmentId, locationId, sort };
   const filterCount = [status, condition, category, departmentId, locationId].filter(Boolean).length;
   const query = useQuery({ queryKey: ['assets', page, filters], queryFn: () => assetService.list({ ...filters, page }) });
   const columns = assetColumns(query.isFetching || query.isPaused, listSearch);
