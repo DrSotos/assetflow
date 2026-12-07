@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, AUTH_REQUEST_TIMEOUT_MS } from './apiClient';
 import type {
   AssetCategoryResponse,
   AssetCondition,
@@ -32,7 +32,9 @@ import type {
 
 export const authService = {
   login: (usernameOrEmail: string, password: string) =>
-    apiClient.post<AuthResponse>('/auth/login', { usernameOrEmail, password }).then((r) => r.data),
+    apiClient.post<AuthResponse>('/auth/login', { usernameOrEmail, password }, {
+      timeout: AUTH_REQUEST_TIMEOUT_MS,
+    }).then((r) => r.data),
   logout: (refreshToken: string) =>
     apiClient.post('/auth/logout', { refreshToken }).then((r) => r.data),
   me: () => apiClient.get<AuthUserSummary>('/auth/me').then((r) => r.data),

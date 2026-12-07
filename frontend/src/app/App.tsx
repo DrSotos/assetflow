@@ -34,9 +34,12 @@ export function App() {
 
 function AppRoutes() {
   const auth = useAuth();
+  const returnTo: unknown = useLocation().state?.from;
   const defaultPath = auth.hasPermission('DASHBOARD_READ') ? '/dashboard' : auth.hasRole('EMPLOYEE') ? '/my-equipment' : '/settings';
+  const signInDestination = typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')
+    ? returnTo : defaultPath;
   return <Routes>
-    <Route path="/login" element={auth.isAuthenticated ? <Navigate to={defaultPath} replace /> : <Suspense fallback={<LoadingSession />}><Login /></Suspense>} />
+    <Route path="/login" element={auth.isAuthenticated ? <Navigate to={signInDestination} replace /> : <Suspense fallback={<LoadingSession />}><Login /></Suspense>} />
     <Route element={<RequireSession />}>
       <Route index element={<Navigate to={defaultPath} replace />} />
       <Route path="/dashboard" element={<Allowed permission="DASHBOARD_READ"><Dashboard /></Allowed>} />

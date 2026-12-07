@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Boxes, LogIn } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { useAuth } from './AuthContext';
 import { Button } from '@/components/ui/Button';
@@ -16,9 +15,7 @@ const credentialsSchema = z.object({
 });
 
 export default function Login() {
-  const { login, isLoading } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { login } = useAuth();
   const [error, setError] = useState('');
   const warmupStarted = useRef(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof credentialsSchema>>({
@@ -38,8 +35,6 @@ export default function Login() {
     setError('');
     try {
       await login(values.username, values.password);
-      const target: unknown = location.state?.from;
-      navigate(typeof target === 'string' && target.startsWith('/') && !target.startsWith('//') ? target : '/', { replace: true });
     } catch (cause) {
       setError(extractErrorMessage(cause, 'Unable to sign in.'));
     }
@@ -64,7 +59,7 @@ export default function Login() {
             <FieldError id="password-error" message={errors.password?.message} />
           </div>
           {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-          <Button className="w-full" disabled={isSubmitting || isLoading} type="submit"><LogIn size={16} />{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
+          <Button className="w-full" disabled={isSubmitting} type="submit"><LogIn size={16} />{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
         </form>
       </Card>
     </div>

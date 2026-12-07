@@ -87,6 +87,35 @@ test('two tabs share one successful refresh and sign-out returns to sign-in', as
   await expect(heading(page, 'Sign in')).toBeVisible();
 });
 
+test('manual sign-in works while an old session refresh is still pending', async ({ page }) => {
+  await page.addInitScript(() => {
+    const expiredPayload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }));
+    localStorage.setItem('assetflow_access_token', `header.${expiredPayload}.signature`);
+    localStorage.setItem('assetflow_refresh_token', 'previous-test-session');
+  });
+  const pendingRefresh = Promise.withResolvers<void>();
+  await page.route('**/api/v1/auth/refresh', async route => {
+    await pendingRefresh.promise;
+    await route.fulfill({ status: 401, json: { message: 'Previous session has expired' } });
+  });
+  const refreshStarted = page.waitForRequest(request => request.url().endsWith('/api/v1/auth/refresh'));
+  await page.goto('/assets');
+  await refreshStarted;
+  try {
+    await expect(button(page, 'Sign in')).toBeEnabled({ timeout: 10_000 });
+    await signIn(page, 'admin');
+    await expect(heading(page, 'Assets')).toBeVisible();
+    const refreshFinished = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/refresh'));
+    pendingRefresh.resolve();
+    await refreshFinished;
+    await navigate(page, 'Dashboard');
+    await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'))).not.toBe('previous-test-session');
+  } finally {
+    pendingRefresh.resolve();
+  }
+});
+
 test('employee self-service and API permissions also hold on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

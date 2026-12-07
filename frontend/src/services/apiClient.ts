@@ -8,6 +8,7 @@ let sessionGeneration = 0;
 type SessionRequest = InternalAxiosRequestConfig & { sessionGeneration?: number; _retry?: boolean };
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+export const AUTH_REQUEST_TIMEOUT_MS = 120_000;
 
 export const tokenStorage = {
   getAccessToken: () => localStorage.getItem(ACCESS_TOKEN_KEY),
@@ -130,7 +131,9 @@ async function refreshAccessToken(generation: number, previousAccessToken: strin
     if (!refreshToken) return null;
 
     try {
-      const { data } = await axios.post<AuthResponse>(`${API_BASE_URL}/auth/refresh`, { refreshToken });
+      const { data } = await axios.post<AuthResponse>(`${API_BASE_URL}/auth/refresh`, { refreshToken }, {
+        timeout: AUTH_REQUEST_TIMEOUT_MS,
+      });
       if (generation !== sessionGeneration || tokenStorage.getRefreshToken() !== refreshToken) return null;
       tokenStorage.setTokens(data.accessToken, data.refreshToken);
       return data.accessToken;
@@ -146,6 +149,9 @@ async function refreshAccessToken(generation: number, previousAccessToken: strin
 
 export function extractErrorMessage(err: unknown, fallback = 'An unexpected error occurred'): string {
   if (axios.isAxiosError<ApiErrorResponse>(err)) {
+    if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+      return 'The server took too long to respond. Please try again.';
+    }
     const apiErr = err.response?.data;
     if (apiErr?.fieldErrors && apiErr.fieldErrors.length > 0) {
       return apiErr.fieldErrors.map((f) => `${f.field}: ${f.message}`).join(', ');
