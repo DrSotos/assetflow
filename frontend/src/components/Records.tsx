@@ -34,7 +34,7 @@ export function SearchBox({ value, onSearch, label = 'Search' }: { value: string
     event.preventDefault();
     onSearch(String(new FormData(event.currentTarget).get('search')).trim());
   }}>
-    <Input key={value} name="search" defaultValue={value} aria-label={label} placeholder={label} className="min-w-0 sm:w-56" />
+    <Input key={value} name="search" defaultValue={value} aria-label={label} placeholder="Search" className="min-w-0 sm:w-56" />
     <Button type="submit" variant="outline" size="icon" className="shrink-0" aria-label={`Submit ${label.toLowerCase()}`}><Search size={16} /></Button>
   </form>;
 }
@@ -91,8 +91,8 @@ export function RecordTable<T extends { id: string }>({ columns, rows, sort, onS
       <Select id={sortLabelId} aria-label="Sort records" value={sort ?? ''} onChange={event => onSort(event.target.value)}>
         {!sortColumns.some(column => column.sort === sort?.split(',')[0]) && <option value={sort ?? ''} disabled>Choose order</option>}
         {sortColumns.flatMap(column => [
-          <option key={`${column.sort},asc`} value={`${column.sort},asc`}>{column.label} (ascending)</option>,
-          <option key={`${column.sort},desc`} value={`${column.sort},desc`}>{column.label} (descending)</option>,
+          <option key={`${column.sort},asc`} value={`${column.sort},asc`} aria-label={`${column.label}, ascending`}>{column.label} ↑</option>,
+          <option key={`${column.sort},desc`} value={`${column.sort},desc`} aria-label={`${column.label}, descending`}>{column.label} ↓</option>,
         ])}
       </Select>
     </div>}
