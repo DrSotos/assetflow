@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Boxes, LogIn } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -8,7 +8,7 @@ import { useAuth } from './AuthContext';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { FieldError, Input } from '@/components/ui/FormControls';
-import { extractErrorMessage } from '@/services/apiClient';
+import { API_BASE_URL, extractErrorMessage } from '@/services/apiClient';
 
 const credentialsSchema = z.object({
   username: z.string().trim().min(1, 'Enter your username or email.').max(255),
@@ -20,9 +20,19 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const [error, setError] = useState('');
+  const warmupStarted = useRef(false);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.infer<typeof credentialsSchema>>({
     resolver: zodResolver(credentialsSchema),
   });
+
+  useEffect(() => {
+    if (warmupStarted.current || !API_BASE_URL.startsWith('https://')) return;
+
+    warmupStarted.current = true;
+    const readinessUrl = new URL('/actuator/health/readiness', API_BASE_URL);
+    // Start the hosted API while the user is filling in the form.
+    void fetch(readinessUrl, { mode: 'no-cors', credentials: 'omit', cache: 'no-store' }).catch(() => undefined);
+  }, []);
 
   const submit = handleSubmit(async values => {
     setError('');
