@@ -10,7 +10,7 @@ import { assetService, employeeService, licenseService } from '@/services/domain
 export function GlobalSearch({ close }: { close: () => void }) {
   const { hasPermission } = useAuth();
   const [search, setSearch] = useState('');
-  return <Modal open onClose={close} title="Search workspace">
+  return <Modal open onClose={close} title="Search workspace" focusFieldOnTouch>
     <div className="space-y-4">
       <SearchBox value={search} onSearch={setSearch} label="Search workspace" />
       {search && <>

@@ -9,6 +9,8 @@ interface ModalProps {
   title: string;
   description?: string;
   children: React.ReactNode;
+  footer?: React.ReactNode;
+  focusFieldOnTouch?: boolean;
   maxWidth?: 'md' | 'lg' | 'xl' | '2xl';
 }
 
@@ -19,11 +21,37 @@ const widthClasses = {
   '2xl': 'max-w-2xl',
 };
 
-export function Modal({ open, onClose, title, description, children, maxWidth = 'lg' }: ModalProps) {
+export function Modal({ open, onClose, title, description, children, footer, focusFieldOnTouch, maxWidth = 'lg' }: ModalProps) {
   const titleId = useId();
+  const descriptionId = useId();
+  const overlay = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
+
+  useEffect(() => {
+    const element = overlay.current;
+    const viewport = window.visualViewport;
+    if (!open || !element || !viewport || !window.matchMedia('(pointer: coarse)').matches) return;
+    const updateViewport = () => {
+      if (viewport.scale !== 1) {
+        element.style.removeProperty('--dialog-height');
+        element.style.removeProperty('--dialog-top');
+        return;
+      }
+      element.style.setProperty('--dialog-height', `${viewport.height}px`);
+      element.style.setProperty('--dialog-top', `${viewport.offsetTop}px`);
+    };
+    updateViewport();
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
+    return () => {
+      viewport.removeEventListener('resize', updateViewport);
+      viewport.removeEventListener('scroll', updateViewport);
+      element.style.removeProperty('--dialog-height');
+      element.style.removeProperty('--dialog-top');
+    };
+  }, [open]);
 
   useEffect(() => {
     const dialog = panel.current;
@@ -34,7 +62,10 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
     const focusable = () => [...dialog.querySelectorAll<HTMLElement>(
       'button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, a[href], [tabindex="0"]',
     )].filter(element => element.getClientRects().length > 0);
-    (focusable().find(element => element.matches('input, select, textarea')) ?? dialog).focus({ preventScroll: true });
+    const firstField = focusFieldOnTouch || !window.matchMedia('(pointer: coarse)').matches
+      ? focusable().find(element => element.matches('input, select, textarea'))
+      : undefined;
+    (firstField ?? dialog).focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -56,31 +87,33 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, focusFieldOnTouch]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 backdrop-blur-[1px] sm:p-4"
+      ref={overlay}
+      className="fixed inset-x-0 top-[var(--dialog-top,0px)] z-50 flex h-[var(--dialog-height,100%)] items-center justify-center bg-black/50 backdrop-blur-[1px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
+      aria-describedby={description ? descriptionId : undefined}
     >
       <div
         ref={panel}
         tabIndex={-1}
         className={cn(
-          'max-h-[90vh] w-full min-w-0 overflow-y-auto overscroll-contain rounded-xl border bg-card p-4 shadow-xl supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:p-6 sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]',
+          'flex h-full max-h-full w-full min-w-0 flex-col overflow-hidden bg-card shadow-xl sm:h-auto sm:rounded-xl sm:border',
           widthClasses[maxWidth]
         )}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2 sm:px-6 sm:py-3">
           <div className="min-w-0 [overflow-wrap:anywhere]">
             <h2 id={titleId} className="text-lg font-semibold text-foreground">
               {title}
             </h2>
-            {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+            {description && <p id={descriptionId} className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
           <Button
             type="button"
@@ -93,7 +126,8 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
             <X className="h-4 w-4" />
           </Button>
         </div>
-        {children}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+        {footer && <div className="shrink-0 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">{footer}</div>}
       </div>
     </div>
   );
@@ -121,9 +155,8 @@ export function ConfirmDialog({
   loading = false,
 }: ConfirmDialogProps) {
   return (
-    <Modal open={open} onClose={onClose} title={title} maxWidth="md">
-      <p className="text-sm text-muted-foreground">{message}</p>
-      <div className="mt-6 flex flex-wrap justify-end gap-2">
+    <Modal open={open} onClose={onClose} title={title} maxWidth="md" footer={
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
@@ -136,6 +169,8 @@ export function ConfirmDialog({
           {loading ? 'Processing...' : confirmLabel}
         </Button>
       </div>
+    }>
+      <p className="text-sm text-muted-foreground">{message}</p>
     </Modal>
   );
 }

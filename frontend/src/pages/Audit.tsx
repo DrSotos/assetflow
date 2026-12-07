@@ -23,8 +23,9 @@ export function Audit() {
   ];
   return <>
     <PageHeader title="Audit log" description="Review recorded changes and system activity." />
-    <Records query={query} columns={columns} onPageChange={state.setPage} toolbar={<>
-      <SearchBox value={state.search} onSearch={state.onSearch} label="Search audit log" />
+    <Records query={query} columns={columns} onPageChange={state.setPage}
+      toolbar={<SearchBox value={state.search} onSearch={state.onSearch} label="Search audit log" />}
+      filterCount={[filters.actionType, filters.entityType].filter(Boolean).length} filters={
       <form className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto" onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
@@ -35,7 +36,7 @@ export function Audit() {
         <Input name="entityType" aria-label="Entity type" placeholder="Entity type" className="flex-1 basis-28 sm:w-36 sm:flex-none" />
         <Button type="submit" variant="outline">Apply filters</Button>
       </form>
-    </>} />
+    } />
     {selected && <Modal open onClose={() => setSelected(undefined)} title="Audit event" maxWidth="2xl">
       <Details entries={[
         ['Actor', selected.actorUsername], ['Time', formatDateTime(selected.createdAt)], ['Action', selected.actionType],

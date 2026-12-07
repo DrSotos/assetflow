@@ -4,7 +4,7 @@ import { EmptyState } from './ui/Feedback';
 import type { LabelCount } from '@/types/api';
 
 export function Metrics({ items }: { items: { label: string; value: ReactNode; icon?: ReactNode; detail?: string }[] }) {
-  return <dl className="grid gap-3 min-[400px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
+  return <dl className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
     {items.map(item => <Card className="min-w-0 p-3 [overflow-wrap:anywhere] sm:p-4" key={item.label}>
       <dt className="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground">
         <span className="min-w-0">{item.label}</span>

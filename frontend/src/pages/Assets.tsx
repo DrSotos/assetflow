@@ -63,14 +63,14 @@ function useAssetEditor(row?: AssetResponse) {
 const assetColumns = (refreshingStatus: boolean): Column<AssetResponse>[] => [
   { label: 'Asset name', sort: 'name', render: row => <Link className="font-medium text-primary hover:underline" to={`/assets/${row.id}`}>{row.name}</Link> },
   { label: 'Asset tag', sort: 'assetTag', render: row => row.assetTag },
-  { label: 'Category', render: row => row.categoryName },
-  { label: 'Manufacturer', sort: 'manufacturer', render: row => row.manufacturer },
-  { label: 'Model', sort: 'model', render: row => row.model },
+  { label: 'Category', compact: 'detail', render: row => row.categoryName },
+  { label: 'Manufacturer', sort: 'manufacturer', compact: 'detail', render: row => row.manufacturer },
+  { label: 'Model', sort: 'model', compact: 'detail', render: row => row.model },
   { label: 'Status', sort: 'status', render: row => <AssetStatusDisplay value={row.status} refreshing={refreshingStatus} /> },
-  { label: 'Condition', sort: 'condition', render: row => <StatusBadge value={row.condition} /> },
-  { label: 'Assigned to', render: row => row.currentEmployeeName ?? '—' },
-  { label: 'Location', render: row => row.locationName ?? '—' },
-  { label: 'Warranty', sort: 'warrantyExpirationDate', render: row => formatDate(row.warrantyExpirationDate) },
+  { label: 'Condition', sort: 'condition', compact: 'detail', render: row => <StatusBadge value={row.condition} /> },
+  { label: 'Assigned to', compact: 'detail', render: row => row.currentEmployeeName ?? '—' },
+  { label: 'Location', compact: 'detail', render: row => row.locationName ?? '—' },
+  { label: 'Warranty', sort: 'warrantyExpirationDate', compact: 'detail', render: row => formatDate(row.warrantyExpirationDate) },
 ];
 
 function AssetStatusDisplay({ value, refreshing }: { value: AssetStatus; refreshing: boolean }) {
@@ -92,6 +92,7 @@ export function Assets() {
   const departments = useQuery({ queryKey: ['departments', 'options'], queryFn: () => allOptions(departmentLookup), enabled: hasPermission('DEPARTMENT_READ') });
   const locations = useQuery({ queryKey: ['locations', 'options'], queryFn: () => allOptions(locationLookup), enabled: hasPermission('LOCATION_READ') });
   const filters = { search: state.search, status, condition, category, departmentId, locationId, sort };
+  const filterCount = [status, condition, category, departmentId, locationId].filter(Boolean).length;
   const query = useQuery({ queryKey: ['assets', state.page, filters], queryFn: () => assetService.list({ ...filters, page: state.page }) });
   const columns = assetColumns(query.isFetching || query.isPaused);
   const { toast } = useToast();
@@ -103,17 +104,20 @@ export function Assets() {
       {hasPermission('ASSET_WRITE') && <AddButton onClick={() => setCreating(true)}>Add asset</AddButton>}
     </>} />
     <Records query={query} columns={[...columns.filter(column => !hidden.includes(column.label)), {
-      label: 'Actions', render: row => <Link className="text-sm font-medium text-primary hover:underline" aria-label={`View ${row.name}`} to={`/assets/${row.id}`}>View</Link>,
+      label: 'Actions', compact: 'wide-only', render: row => <Link className="text-sm font-medium text-primary hover:underline" aria-label={`View ${row.name}`} to={`/assets/${row.id}`}>View</Link>,
     }]} sort={sort}
-      onSort={value => { setSort(value); state.setPage(0); }} onPageChange={state.setPage} toolbar={<>
-        <SearchBox value={state.search} onSearch={state.onSearch} label="Search assets" />
+      onSort={value => { setSort(value); state.setPage(0); }} onPageChange={state.setPage}
+      toolbar={<SearchBox value={state.search} onSearch={state.onSearch} label="Search assets" />}
+      filterCount={filterCount} onClearFilters={() => {
+        setStatus(''); setCondition(''); setCategory(''); setDepartment(''); setLocation(''); state.setPage(0);
+      }} filters={<>
         <Filter label="Categories" value={category} items={(categories.data ?? []).map(row => ({ value: row.code, label: row.name }))}
           onChange={value => { setCategory(value); state.setPage(0); }} />
         <Filter label="Statuses" value={status} items={options(assetStatuses)} onChange={value => { setStatus(value as AssetStatus | ''); state.setPage(0); }} />
         <Filter label="Conditions" value={condition} items={options(assetConditions)} onChange={value => { setCondition(value as AssetCondition | ''); state.setPage(0); }} />
         {departments.data && <Filter label="Departments" value={departmentId} items={departments.data} onChange={value => { setDepartment(value); state.setPage(0); }} />}
         {locations.data && <Filter label="Locations" value={locationId} items={locations.data} onChange={value => { setLocation(value); state.setPage(0); }} />}
-        <details className="relative ml-auto">
+        <details className="relative">
           <summary className="cursor-pointer rounded-md border px-3 py-2 text-sm">Columns</summary>
           <div className="absolute right-0 z-10 mt-1 min-w-36 space-y-2 rounded-md border bg-card p-3 shadow-lg">
             {columns.slice(1).map(column => <label key={column.label} className="flex items-center gap-2 whitespace-nowrap text-sm">
@@ -132,16 +136,16 @@ export function Assets() {
 export const assignmentColumns: Column<AssignmentResponse>[] = [
   { label: 'Asset', render: row => <Link className="font-medium text-primary hover:underline" to={`/assets/${row.assetId}`}>{row.assetTag} · {row.assetName}</Link> },
   { label: 'Employee', render: row => <Link className="text-primary hover:underline" to={`/employees/${row.employeeId}`}>{row.employeeName}</Link> },
-  { label: 'Assigned', render: row => formatDate(row.assignmentDate) },
-  { label: 'Expected return', render: row => formatDate(row.expectedReturnDate) },
-  { label: 'Returned', render: row => formatDate(row.actualReturnDate) },
+  { label: 'Assigned', compact: 'detail', render: row => formatDate(row.assignmentDate) },
+  { label: 'Expected return', compact: 'detail', render: row => formatDate(row.expectedReturnDate) },
+  { label: 'Returned', compact: 'detail', render: row => formatDate(row.actualReturnDate) },
   { label: 'Status', render: row => <StatusBadge value={row.status} /> },
 ];
 
 export const maintenanceColumns: Column<MaintenanceResponse>[] = [
   { label: 'Issue', render: row => <Link className="font-medium text-primary hover:underline" to={`/maintenance/${row.id}`}>{row.issueTitle}</Link> },
   { label: 'Asset', render: row => <Link className="text-primary hover:underline" to={`/assets/${row.assetId}`}>{row.assetTag}</Link> },
-  { label: 'Reported', render: row => formatDate(row.reportedDate) },
+  { label: 'Reported', compact: 'detail', render: row => formatDate(row.reportedDate) },
   { label: 'Priority', render: row => <StatusBadge value={row.priority} /> },
   { label: 'Status', render: row => <StatusBadge value={row.status} /> },
 ];

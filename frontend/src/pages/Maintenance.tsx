@@ -61,7 +61,8 @@ export function Maintenance() {
   return <>
     <PageHeader title="Maintenance" description="Track repair requests, progress and costs." actions={hasPermission('MAINTENANCE_WRITE') &&
       <AddButton onClick={() => setCreating(true)}>Report issue</AddButton>} />
-    <Records query={query} columns={maintenanceColumns} onPageChange={setPage} toolbar={<>
+    <Records query={query} columns={maintenanceColumns} onPageChange={setPage}
+      filterCount={[status, priority].filter(Boolean).length} onClearFilters={() => { setStatus(''); setPriority(''); setPage(0); }} filters={<>
       <Filter label="Statuses" value={status} items={options(maintenanceStatuses)} onChange={value => { setStatus(value as MaintenanceStatus | ''); setPage(0); }} />
       <Filter label="Priorities" value={priority} items={options(maintenancePriorities)} onChange={value => { setPriority(value as MaintenancePriority | ''); setPage(0); }} />
     </>} />

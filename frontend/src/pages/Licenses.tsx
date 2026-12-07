@@ -43,10 +43,10 @@ function licenseEditor(row?: SoftwareLicenseResponse): Editor {
 
 const licenseColumns: Column<SoftwareLicenseResponse>[] = [
   { label: 'Software', render: row => <><Link className="font-medium text-primary hover:underline" to={`/licenses/${row.id}`}>{row.softwareName}</Link><div className="text-xs text-muted-foreground">{row.softwareVendor}</div></> },
-  { label: 'Type', render: row => options([row.licenseType])[0].label },
+  { label: 'Type', compact: 'detail', render: row => options([row.licenseType])[0].label },
   { label: 'Status', render: row => <StatusBadge value={row.status} /> },
-  { label: 'Total seats', render: row => row.totalPurchasedSeats },
-  { label: 'Allocated seats', render: row => row.allocatedSeats },
+  { label: 'Total seats', compact: 'detail', render: row => row.totalPurchasedSeats },
+  { label: 'Allocated seats', compact: 'detail', render: row => row.allocatedSeats },
   { label: 'Available seats', render: row => <>{row.availableSeats}{row.lowSeats && <div className="text-xs font-medium text-amber-700 dark:text-amber-400">Low seats</div>}</> },
   { label: 'Expiration', render: row => <>{formatDate(row.expirationDate)}{row.expiringSoon && <div className="text-xs text-muted-foreground">Expiring soon</div>}</> },
 ];
@@ -62,8 +62,9 @@ export function Licenses() {
   return <>
     <PageHeader title="Software licenses" description="Track subscriptions, seat allocations and renewals."
       actions={hasPermission('LICENSE_WRITE') && <AddButton onClick={() => setCreating(true)}>Add license</AddButton>} />
-    <Records query={query} columns={licenseColumns} onPageChange={state.setPage} toolbar={<>
-      <SearchBox value={state.search} onSearch={state.onSearch} label="Search licenses" />
+    <Records query={query} columns={licenseColumns} onPageChange={state.setPage}
+      toolbar={<SearchBox value={state.search} onSearch={state.onSearch} label="Search licenses" />}
+      filterCount={[status, type].filter(Boolean).length} onClearFilters={() => { setStatus(''); setType(''); state.setPage(0); }} filters={<>
       <Filter label="Statuses" value={status} items={options(licenseStatuses)} onChange={value => { setStatus(value as LicenseStatus | ''); state.setPage(0); }} />
       <Filter label="License types" value={type} items={options(licenseTypes)} onChange={value => { setType(value as LicenseType | ''); state.setPage(0); }} />
     </>} />

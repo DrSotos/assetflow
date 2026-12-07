@@ -57,45 +57,128 @@
 }
 
 @layer components {
+  @media (max-width: 639px) {
+    .record-toolbar > .record-search {
+      flex: 1 1 9rem;
+    }
+  }
+
   @media (min-width: 360px) and (max-width: 639px) {
-    .record-toolbar > select {
+    .record-filters > select {
       width: calc((100% - 0.5rem) / 2);
     }
   }
 
-  @media not all and (min-width: 64rem) {
-    .record-table {
-      display: block;
-    }
-
-    .record-table > tbody {
-      @apply grid gap-3 p-3;
-    }
-
-    .record-table > tbody > tr {
-      @apply grid gap-x-5 gap-y-2 rounded-lg border p-3;
-    }
-
-    .record-table > tbody > tr > td {
-      @apply grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-start gap-2;
-    }
-
-    .record-table > tbody > tr > td:first-child {
-      @apply block border-b pb-2 font-semibold;
-    }
-
-    .record-table > tbody > tr > td[data-empty] {
-      @apply hidden;
-    }
+  .record-layout {
+    container: records / inline-size;
+    min-width: 0;
   }
 
-  @media (min-width: 40rem) and (max-width: 63.999rem) {
-    .record-table > tbody > tr {
+  .record-sort {
+    @apply flex items-center gap-3 border-b px-3 py-2;
+  }
+
+  .record-table {
+    display: block;
+  }
+
+  .record-table thead {
+    @apply sr-only;
+  }
+
+  .record-sort-button,
+  .record-table [data-compact="wide-only"] {
+    display: none;
+  }
+
+  .record-table tbody {
+    @apply grid gap-2 p-2.5;
+  }
+
+  .record-table tbody tr {
+    @apply grid gap-x-5 gap-y-2 rounded-lg border bg-background/50 px-3 py-2.5;
+  }
+
+  .record-table tbody td {
+    @apply grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-2;
+    overflow-wrap: anywhere;
+  }
+
+  .record-table tbody td:first-child {
+    @apply block border-b pb-2 font-semibold;
+  }
+
+  .record-table tbody td.record-disclosure {
+    @apply block border-t pt-0.5;
+  }
+
+  .record-table tbody td[data-empty],
+  .record-table tbody tr[data-expanded="false"] td[data-compact="detail"] {
+    display: none;
+  }
+
+  .record-label {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+
+  @container records (min-width: 38rem) {
+    .record-table tbody tr {
       @apply grid-cols-2;
     }
 
-    .record-table > tbody > tr > td:first-child {
+    .record-table tbody td:first-child,
+    .record-table tbody td.record-disclosure {
       @apply col-span-2;
+    }
+  }
+
+  @container records (min-width: 56rem) {
+    .record-scroll {
+      overflow-x: auto;
+    }
+
+    .record-sort,
+    .record-label,
+    .record-table .record-disclosure {
+      display: none;
+    }
+
+    .record-sort-button {
+      display: inline;
+    }
+
+    .record-table {
+      display: table;
+    }
+
+    .record-table thead {
+      @apply not-sr-only table-header-group border-y bg-muted/50 text-xs font-medium text-muted-foreground;
+    }
+
+    .record-table thead th {
+      @apply whitespace-nowrap px-4 py-3;
+    }
+
+    .record-table tbody {
+      @apply table-row-group p-0;
+    }
+
+    .record-table tbody tr {
+      @apply table-row rounded-none border-x-0 border-t-0 bg-transparent p-0 hover:bg-muted/30;
+    }
+
+    .record-table tbody td,
+    .record-table tbody td:first-child,
+    .record-table tbody td[data-empty],
+    .record-table tbody td[data-compact="wide-only"],
+    .record-table tbody tr[data-expanded="false"] td[data-compact="detail"],
+    .record-table th[data-compact="wide-only"] {
+      @apply table-cell min-w-24 border-0 px-4 py-3 align-middle font-normal;
+      overflow-wrap: break-word;
+    }
+
+    .record-table tbody td.record-disclosure {
+      display: none;
     }
   }
 }

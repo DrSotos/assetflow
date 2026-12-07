@@ -15,12 +15,12 @@ import { assignmentColumns } from './Assets';
 
 const employeeColumns: Column<EmployeeResponse>[] = [
   { label: 'Employee', render: row => <><Link className="font-medium text-primary hover:underline" to={`/employees/${row.id}`}>{row.fullName}</Link><div className="text-xs text-muted-foreground">{row.employeeCode}</div></> },
-  { label: 'Work email', render: row => row.workEmail },
+  { label: 'Work email', compact: 'detail', render: row => row.workEmail },
   { label: 'Department', render: row => row.departmentName },
-  { label: 'Job title', render: row => row.jobTitle },
-  { label: 'Assets', render: row => row.assignedAssetCount },
+  { label: 'Job title', compact: 'detail', render: row => row.jobTitle },
+  { label: 'Assets', compact: 'detail', render: row => row.assignedAssetCount },
   { label: 'Status', render: row => <StatusBadge value={row.employmentStatus} /> },
-  { label: 'Actions', render: row => <Link className="text-sm font-medium text-primary hover:underline" aria-label={`View ${row.fullName}`} to={`/employees/${row.id}`}>View profile</Link> },
+  { label: 'Actions', compact: 'wide-only', render: row => <Link className="text-sm font-medium text-primary hover:underline" aria-label={`View ${row.fullName}`} to={`/employees/${row.id}`}>View profile</Link> },
 ];
 
 function employeeEditor(row?: EmployeeResponse): Editor {
@@ -63,8 +63,9 @@ export function Employees() {
   return <>
     <PageHeader title="Employees" description="Manage the employee directory and review equipment allocations."
       actions={hasPermission('EMPLOYEE_WRITE') && <AddButton onClick={() => setCreating(true)}>Add employee</AddButton>} />
-    <Records query={query} columns={employeeColumns} onPageChange={state.setPage} toolbar={<>
-      <SearchBox value={state.search} onSearch={state.onSearch} label="Search employees" />
+    <Records query={query} columns={employeeColumns} onPageChange={state.setPage}
+      toolbar={<SearchBox value={state.search} onSearch={state.onSearch} label="Search employees" />}
+      filterCount={[status, departmentId].filter(Boolean).length} onClearFilters={() => { setStatus(''); setDepartment(''); state.setPage(0); }} filters={<>
       {departments.data && <Filter label="Departments" value={departmentId} items={departments.data} onChange={value => { setDepartment(value); state.setPage(0); }} />}
       <Filter label="Statuses" value={status} items={options(employmentStatuses)} onChange={value => { setStatus(value as EmploymentStatus | ''); state.setPage(0); }} />
     </>} />

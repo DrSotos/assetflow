@@ -63,7 +63,7 @@ export function Shell() {
     };
   }, [menu]);
 
-  return <div className="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[14.5rem_minmax(0,1fr)]">
+  return <div className="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]">
     <a href="#main" tabIndex={menu ? -1 : undefined} className="sr-only z-50 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:rounded-md focus:bg-card focus:p-3">Skip to content</a>
     {menu && <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} />}
     <aside id="navigation" role={menu ? 'dialog' : undefined}
@@ -88,30 +88,31 @@ export function Shell() {
       'fixed inset-y-0 left-0 z-40 w-72 max-w-[calc(100%-2rem)] flex-col border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-full lg:max-w-none lg:supports-[height:100dvh]:h-dvh',
       menu ? 'flex' : 'hidden',
     )}>
-      <div className="flex h-16 shrink-0 items-center justify-between gap-1 border-b px-3 lg:px-5">
+      <div className="flex h-16 shrink-0 items-center justify-between gap-1 border-b px-3 lg:justify-center lg:px-2 xl:justify-start xl:px-5">
         <Link to="/" onClick={() => setMenu(false)} className="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight">
-          <span className="shrink-0 rounded-lg bg-primary p-2 text-primary-foreground"><Boxes size={18} /></span>AssetFlow
+          <span className="shrink-0 rounded-lg bg-primary p-2 text-primary-foreground"><Boxes size={18} /></span>
+          <span className="lg:sr-only xl:not-sr-only">AssetFlow</span>
         </Link>
         <Button ref={menuClose} size="icon" variant="ghost" className="shrink-0 lg:hidden" aria-label="Close navigation" onClick={() => setMenu(false)}>
           <X size={20} />
         </Button>
       </div>
-      <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3">
+      <nav aria-label="Main navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3 lg:space-y-3 lg:px-2 xl:space-y-5 xl:px-3">
         {groups.map(group => {
           const links = group.items.filter(item => item.employee ? hasRole('EMPLOYEE') : !item.permission || hasPermission(item.permission));
           if (!links.length) return null;
           return <div key={group.label}>
-            <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground">{group.label}</p>
-            {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} onClick={() => setMenu(false)} className={({ isActive }) => cn(
-              'mb-0.5 flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium lg:min-h-0',
+            <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground lg:sr-only xl:not-sr-only">{group.label}</p>
+            {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} title={label} onClick={() => setMenu(false)} className={({ isActive }) => cn(
+              'mb-0.5 flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium lg:justify-center lg:px-2 xl:justify-start xl:px-3',
               isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}><Icon size={16} aria-hidden="true" />{label}</NavLink>)}
+            )}><Icon size={18} aria-hidden="true" /><span className="lg:sr-only xl:not-sr-only">{label}</span></NavLink>)}
           </div>;
         })}
       </nav>
-      <div className="flex shrink-0 items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold uppercase">{user?.username.slice(0, 1)}</div>
-        <div className="min-w-0 flex-1 truncate text-sm font-medium" title={user?.email}>{user?.username}</div>
+      <div className="flex shrink-0 items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:justify-center lg:px-2 xl:px-3">
+        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold uppercase lg:hidden xl:grid">{user?.username.slice(0, 1)}</div>
+        <div className="min-w-0 flex-1 truncate text-sm font-medium lg:hidden xl:block" title={user?.email}>{user?.username}</div>
         <Button size="icon" variant="ghost" aria-label="Sign out" disabled={leaving} onClick={() => {
           setLeaving(true);
           void logout().catch(() => undefined).finally(() => navigate('/login', { replace: true }));
@@ -123,8 +124,9 @@ export function Shell() {
         <Button ref={menuToggle} size="icon" variant="ghost" className="shrink-0 lg:hidden" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded={menu} onClick={() => setMenu(true)}>
           <Menu size={20} />
         </Button>
-        {canSearch && <Button variant="outline" aria-label="Search workspace" className="justify-start text-muted-foreground sm:w-56" onClick={() => setSearch(true)}>
-          <Search size={16} className="shrink-0" /><span className="hidden min-[380px]:inline">Search workspace</span>
+        <Link to="/" className="mr-auto px-1 text-sm font-semibold tracking-tight sm:hidden">AssetFlow</Link>
+        {canSearch && <Button variant="outline" aria-label="Search workspace" className="shrink-0 px-3 text-muted-foreground sm:w-56 sm:justify-start sm:px-4" onClick={() => setSearch(true)}>
+          <Search size={16} className="shrink-0" /><span className="hidden sm:inline">Search workspace</span>
         </Button>}
         <div className="ml-auto flex items-center gap-1">
           <NavLink to="/notifications" aria-label={unread.data ? `Notifications, ${unread.data} unread` : 'Notifications'}
