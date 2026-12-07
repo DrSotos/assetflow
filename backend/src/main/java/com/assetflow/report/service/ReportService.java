@@ -78,7 +78,7 @@ public class ReportService {
                     try (CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
                             .setHeader("Asset Tag", "Name", "Category", "Manufacturer", "Model",
                                     "Warranty Expiration", "Status")
-                            .build())) {
+                            .get())) {
                         for (Asset a : assetRepository.findWarrantiesExpiringBetween(today, horizon)) {
                             printer.printRecord(a.getAssetTag(), a.getName(), a.getCategory().getName(),
                                     a.getManufacturer(), a.getModel(), a.getWarrantyExpirationDate(), a.getStatus());
@@ -89,7 +89,7 @@ public class ReportService {
                     try (CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
                             .setHeader("Software Name", "Vendor", "Type", "Total Seats",
                                     "Allocated Seats", "Expiration Date", "Renewal Cost")
-                            .build())) {
+                            .get())) {
                         for (SoftwareLicense l : licenseRepository.findExpiringBetween(today, horizon)) {
                             printer.printRecord(l.getSoftwareName(), l.getSoftwareVendor(), l.getLicenseType(),
                                     l.getTotalPurchasedSeats(), l.getAllocatedSeats(),
@@ -101,7 +101,7 @@ public class ReportService {
                     AssetStatisticsResponse stats = dashboardService.getAssetStatistics();
                     try (CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT.builder()
                             .setHeader("Dimension", "Label", "Count")
-                            .build())) {
+                            .get())) {
                         for (var c : stats.byCategory()) {
                             printer.printRecord("Category", c.label(), c.count());
                         }

@@ -310,7 +310,7 @@ public class AssetService {
                      .setHeader("Asset Tag", "Name", "Category", "Manufacturer", "Model",
                              "Serial Number", "Status", "Condition", "Location",
                              "Assigned Employee", "Purchase Date", "Purchase Price", "Warranty Expiration")
-                     .build())) {
+                     .get())) {
 
             for (Asset a : assets) {
                 printer.printRecord(

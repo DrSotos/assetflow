@@ -111,7 +111,7 @@ public class DevDomainSeedRunner implements CommandLineRunner {
                 "SN-MBP-001", LocalDate.now().minusMonths(10), new BigDecimal("3199.00"),
                 LocalDate.now().plusMonths(14), AssetCondition.EXCELLENT, AssetStatus.ASSIGNED, hq, emp1);
 
-        Asset laptop2 = createAsset("AF-LAP-002", "ThinkPad X1 Carbon Gen 12", laptopCat, "Lenovo", "X1 Carbon",
+        createAsset("AF-LAP-002", "ThinkPad X1 Carbon Gen 12", laptopCat, "Lenovo", "X1 Carbon",
                 "SN-TPX-002", LocalDate.now().minusMonths(4), new BigDecimal("2150.00"),
                 LocalDate.now().plusDays(20), AssetCondition.NEW, AssetStatus.AVAILABLE, hq, null);
 

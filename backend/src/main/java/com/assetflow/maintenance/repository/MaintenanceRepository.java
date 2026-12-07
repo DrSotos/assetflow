@@ -1,6 +1,5 @@
 package com.assetflow.maintenance.repository;
 
-import com.assetflow.maintenance.entity.MaintenancePriority;
 import com.assetflow.maintenance.entity.MaintenanceRecord;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
 import org.springframework.data.domain.Page;
@@ -10,7 +9,6 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import org.springframework.lang.Nullable;
 
 import java.math.BigDecimal;
