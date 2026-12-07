@@ -117,9 +117,9 @@ export function Assets() {
         <Filter label="Conditions" value={condition} items={options(assetConditions)} onChange={value => { setCondition(value as AssetCondition | ''); state.setPage(0); }} />
         {departments.data && <Filter label="Departments" value={departmentId} items={departments.data} onChange={value => { setDepartment(value); state.setPage(0); }} />}
         {locations.data && <Filter label="Locations" value={locationId} items={locations.data} onChange={value => { setLocation(value); state.setPage(0); }} />}
-        <details className="relative">
+        <details className="relative w-full sm:w-auto">
           <summary className="cursor-pointer rounded-md border px-3 py-2 text-sm">Columns</summary>
-          <div className="absolute right-0 z-10 mt-1 min-w-36 space-y-2 rounded-md border bg-card p-3 shadow-lg">
+          <div className="mt-1 min-w-36 space-y-2 rounded-md border bg-card p-3 xl:absolute xl:right-0 xl:z-10 xl:shadow-lg">
             {columns.slice(1).map(column => <label key={column.label} className="flex items-center gap-2 whitespace-nowrap text-sm">
               <input type="checkbox" checked={!hidden.includes(column.label)} onChange={event => {
                 const visible = event.target.checked;

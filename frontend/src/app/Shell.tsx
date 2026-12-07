@@ -63,7 +63,7 @@ export function Shell() {
     };
   }, [menu]);
 
-  return <div className="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[4.5rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]">
+  return <div className="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[5.25rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]">
     <a href="#main" tabIndex={menu ? -1 : undefined} className="sr-only z-50 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:rounded-md focus:bg-card focus:p-3">Skip to content</a>
     {menu && <div aria-hidden="true" className="fixed inset-0 z-30 bg-black/40 lg:hidden" onClick={() => setMenu(false)} />}
     <aside id="navigation" role={menu ? 'dialog' : undefined}
@@ -104,9 +104,9 @@ export function Shell() {
           return <div key={group.label}>
             <p className="mb-1.5 px-3 text-xs font-semibold text-muted-foreground lg:sr-only xl:not-sr-only">{group.label}</p>
             {links.map(({ to, label, icon: Icon }) => <NavLink key={to} to={to} title={label} onClick={() => setMenu(false)} className={({ isActive }) => cn(
-              'mb-0.5 flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium lg:justify-center lg:px-2 xl:justify-start xl:px-3',
+              'mb-0.5 flex min-h-11 items-center gap-2.5 rounded-md px-3 py-2 text-sm font-medium lg:flex-col lg:justify-center lg:gap-1 lg:px-1 lg:text-center lg:text-[10px] lg:leading-tight xl:flex-row xl:justify-start xl:gap-2.5 xl:px-3 xl:text-left xl:text-sm',
               isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-            )}><Icon size={18} aria-hidden="true" /><span className="lg:sr-only xl:not-sr-only">{label}</span></NavLink>)}
+            )}><Icon size={18} aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span></NavLink>)}
           </div>;
         })}
       </nav>
