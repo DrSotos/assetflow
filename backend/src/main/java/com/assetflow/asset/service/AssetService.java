@@ -162,7 +162,7 @@ public class AssetService {
             throw new ConflictException("Serial number already exists: " + serialNumber);
         }
 
-        Map<String, Object> oldSnapshot = assetAuditSnapshot(asset);
+        Map<String, Object> oldSnapshot = assetUpdateAuditSnapshot(asset);
 
         AssetCategory category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("AssetCategory", request.categoryId()));
@@ -187,7 +187,7 @@ public class AssetService {
         auditLogService.record(
                 actor.getId(), actor.getUsername(), "ASSET_UPDATED", "ASSET", saved.getId(),
                 "Updated asset " + saved.getAssetTag(),
-                oldSnapshot, assetAuditSnapshot(saved), clientIp
+                oldSnapshot, assetUpdateAuditSnapshot(saved), clientIp
         );
 
         return assetMapper.toResponse(saved);
@@ -378,5 +378,13 @@ public class AssetService {
         map.put("status", a.getStatus().name());
         map.put("condition", a.getCondition().name());
         return map;
+    }
+
+    private Map<String, Object> assetUpdateAuditSnapshot(Asset asset) {
+        Map<String, Object> values = assetAuditSnapshot(asset);
+        LocalDate expiration = asset.getWarrantyExpirationDate();
+        values.put("warrantyExpirationDate", expiration == null ? null : expiration.toString());
+        values.put("notes", asset.getNotes());
+        return values;
     }
 }
