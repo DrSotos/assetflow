@@ -15,7 +15,7 @@ type List = keyof typeof lists;
 
 function assignmentEditor(action: 'assign' | 'return' | 'transfer', row?: AssignmentResponse): Editor {
   const employee = lookupField(action === 'transfer' ? 'targetEmployeeId' : 'employeeId', action === 'transfer' ? 'New employee' : 'Employee',
-    'active-employees', employeeLookup(true), { required: true, exclude: row?.employeeId });
+    'active-employees', employeeLookup(true), { required: true, exclude: row?.employeeId, waitForOptions: true });
   const expected: Field = { name: 'expectedReturnDate', label: 'Expected return date', type: 'date' };
   const assignmentsNotes: Field = { name: 'assignmentNotes', label: 'Assignment notes', type: 'textarea', maxLength: 2000 };
   const returnNotes: Field = { name: 'returnNotes', label: 'Return notes', type: 'textarea', maxLength: 2000 };
@@ -40,7 +40,7 @@ function assignmentEditor(action: 'assign' | 'return' | 'transfer', row?: Assign
   };
   return {
     title: 'Assign equipment', label: 'Assign equipment', review: true,
-    fields: [lookupField('assetId', 'Available asset', 'available-assets', assetLookup('AVAILABLE'), { required: true }),
+    fields: [lookupField('assetId', 'Available asset', 'available-assets', assetLookup('AVAILABLE'), { required: true, waitForOptions: true }),
       employee, { name: 'assignmentDate', label: 'Assignment date', type: 'date' }, expected, assignmentsNotes],
     validate: data => {
       const start = read(data, 'assignmentDate');

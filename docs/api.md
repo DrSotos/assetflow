@@ -30,6 +30,8 @@ Use the latest refresh token with `POST /api/v1/auth/refresh` to receive a new t
 
 Paged responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. List routes accept zero-based pages and route-specific filters. Check Swagger for the supported parameters.
 
+Assignment records closed by current transfers have status `TRANSFERRED`. Ordinary returns have status `RETURNED`. Older transfers can still appear as `RETURNED`. The historical transfer audit event identifies the new assignment and the employees. It does not record the ID of the assignment that closed. Existing assignment and audit records retain their original values.
+
 | Status | Meaning |
 | --- | --- |
 | `400` | Invalid request or field validation failure |

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { Button } from './ui/Button';
@@ -94,7 +94,9 @@ export type Field = {
   type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'textarea' | 'checkbox';
   items?: Option[]; min?: number; max?: number; step?: number; minLength?: number; maxLength?: number;
   autoComplete?: string;
-  loading?: boolean; error?: string; help?: string; render?: (id: string) => ReactNode; renderGroup?: () => ReactNode;
+  loading?: boolean; error?: string; help?: string; waitForOptions?: boolean;
+  render?: (id: string, setOptionsReady: (name: string, ready: boolean) => void) => ReactNode;
+  renderGroup?: () => ReactNode;
 };
 
 export const read = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -113,18 +115,25 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
   const { toast } = useToast();
   const [formError, setFormError] = useState('');
   const [review, setReview] = useState<{ data: FormData; values: [string, string][] }>();
+  const [readyOptions, setReadyOptions] = useState<Record<string, boolean>>({});
+  const setOptionsReady = useCallback((name: string, ready: boolean) => {
+    setReadyOptions(previous => previous[name] === ready ? previous : { ...previous, [name]: ready });
+    if (!ready) setReview(undefined);
+  }, []);
+  const fieldsBlocked = editor.fields.some(field => field.loading || field.error || (field.waitForOptions && !readyOptions[field.name]));
   const mutation = useMutation({
     mutationFn: editor.submit,
     onSuccess: async () => {
+      const refresh = queryClient.invalidateQueries();
+      if (!onSaved) await refresh;
       close();
       onSaved?.();
       toast({ title: 'Changes saved', variant: 'success' });
-      await queryClient.invalidateQueries();
     },
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (mutation.isPending) return;
+    if (mutation.isPending || fieldsBlocked) return;
     if (review) {
       mutation.mutate(review.data);
       return;
@@ -156,7 +165,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
           const props = { id: fieldId, name: field.name, required: field.required, defaultValue: field.value ?? undefined };
           return <div key={field.name} className={field.type === 'textarea' || field.render ? 'sm:col-span-2' : undefined}>
             <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium">{field.label}</label>
-            {field.render ? field.render(fieldId) : field.items ? <Select key={field.loading ? 'loading' : 'loaded'} {...props} disabled={field.loading || !!field.error}>
+            {field.render ? field.render(fieldId, setOptionsReady) : field.items ? <Select key={field.loading ? 'loading' : 'loaded'} {...props} disabled={field.loading || !!field.error}>
               <option value="">{field.loading ? 'Loading…' : field.required ? 'Select an option' : 'None'}</option>
               {field.items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
             </Select> : field.type === 'textarea' ? <Textarea {...props} maxLength={field.maxLength} />
@@ -179,7 +188,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>Cancel</Button>
         {review && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { mutation.reset(); setReview(undefined); }}>Back to edit</Button>}
-        <Button type="submit" variant={editor.destructive ? 'destructive' : 'default'} disabled={mutation.isPending || editor.fields.some(field => field.loading || field.error)}>
+        <Button type="submit" variant={editor.destructive ? 'destructive' : 'default'} disabled={mutation.isPending || fieldsBlocked}>
           {mutation.isPending ? 'Saving…' : editor.review && !review ? 'Review assignment' : editor.label ?? 'Save changes'}
         </Button>
       </div>
