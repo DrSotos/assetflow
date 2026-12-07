@@ -121,6 +121,15 @@ test('assignment picker refreshes asset eligibility when maintenance starts and 
   expect(created.status()).toBe(201);
   const asset = await created.json();
 
+  const expectAssetStatus = async (status: 'IN REPAIR' | 'AVAILABLE') => {
+    await navigate(page, 'Assets');
+    const row = page.getByRole('row').filter({ hasText: asset.assetTag });
+    await expect(row.getByText(status, { exact: true })).toBeVisible();
+    await row.getByRole('link', { name: asset.name, exact: true }).click();
+    await expect(page.locator('dd').getByText(status, { exact: true })).toBeVisible();
+  };
+  await expectAssetStatus('AVAILABLE');
+
   await openAssignmentPicker(page);
   await chooseMatchingOption(page, 'Available asset', new RegExp(asset.name));
   await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -140,14 +149,7 @@ test('assignment picker refreshes asset eligibility when maintenance starts and 
   await submitDialog(page);
   await expectPickerAfterMutation(page, 'assets', 'AVAILABLE', 'Available asset', asset.id, false);
 
-  const expectAssetStatus = async (status: 'IN_REPAIR' | 'AVAILABLE') => {
-    await navigate(page, 'Assets');
-    const row = page.getByRole('row').filter({ hasText: asset.assetTag });
-    await expect(row.getByText(status, { exact: true })).toBeVisible();
-    await row.getByRole('link', { name: asset.name, exact: true }).click();
-    await expect(page.locator('dd').getByText(status, { exact: true })).toBeVisible();
-  };
-  await expectAssetStatus('IN_REPAIR');
+  await expectAssetStatus('IN REPAIR');
 
   await navigate(page, 'Maintenance');
   await page.getByRole('link', { name: issue, exact: true }).click();
@@ -156,7 +158,7 @@ test('assignment picker refreshes asset eligibility when maintenance starts and 
   await button(page, 'Complete repair').click();
   await field(page, 'Post-repair condition').selectOption('GOOD');
   await submitDialog(page, 'Complete repair');
-  await expectAssetStatus('IN_REPAIR');
+  await expectAssetStatus('IN REPAIR');
   await expectPickerAfterMutation(page, 'assets', 'AVAILABLE', 'Available asset', asset.id, false);
 
   await navigate(page, 'Maintenance');
