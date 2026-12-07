@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
+import { productionAlias, productionOrigin } from './vercel';
 
 const apiProxy = {
   '/api': {
@@ -10,7 +11,17 @@ const apiProxy = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'assetflow-production-redirect',
+    apply: 'build',
+    transformIndexHtml: () => process.env.VERCEL_ENV === 'production' ? [{
+      tag: 'script',
+      injectTo: 'head-prepend',
+      children: `if (${productionAlias}.test(location.hostname)) {
+        location.replace(${JSON.stringify(productionOrigin)} + location.pathname + location.search + location.hash);
+      }`,
+    }] : [],
+  }],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
