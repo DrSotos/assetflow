@@ -66,10 +66,13 @@ function AppRoutes() {
 }
 
 function RequireSession() {
-  const { isLoading, isAuthenticated } = useAuth();
+  const { isLoading, isAuthenticated, signedOut } = useAuth();
   const location = useLocation();
   if (isLoading) return <LoadingSession />;
-  if (!isAuthenticated) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!isAuthenticated) {
+    const state = signedOut ? undefined : { from: location.pathname + location.search };
+    return <Navigate to="/login" replace state={state} />;
+  }
   return <Shell />;
 }
 

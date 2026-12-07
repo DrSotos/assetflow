@@ -8,6 +8,7 @@ interface AuthContextValue {
   user: AuthUserSummary | null;
   isLoading: boolean;
   isAuthenticated: boolean;
+  signedOut: boolean;
   login: (usernameOrEmail: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUserSummary | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(tokenStorage.getAccessToken()));
+  const [signedOut, setSignedOut] = useState(false);
   const profileRequest = useRef(0);
 
   const clearAuth = useCallback(() => {
@@ -66,10 +68,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenStorage.clear();
     queryClient.clear();
     tokenStorage.setTokens(auth.accessToken, auth.refreshToken);
+    setSignedOut(false);
     setUser(auth.user);
   };
 
   const logout = async () => {
+    setSignedOut(true);
     const rt = tokenStorage.getRefreshToken();
     try {
       if (rt) await authService.logout(rt);
@@ -94,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         isLoading,
         isAuthenticated: Boolean(user),
+        signedOut,
         login,
         logout,
         refreshProfile,
