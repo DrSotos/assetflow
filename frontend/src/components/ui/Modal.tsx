@@ -32,7 +32,7 @@ export function Modal({ open, onClose, title, description, children, footer, foc
   useEffect(() => {
     const element = overlay.current;
     const viewport = window.visualViewport;
-    if (!open || !element || !viewport || !window.matchMedia('(pointer: coarse)').matches) return;
+    if (!open || !element || !viewport || !window.matchMedia?.('(pointer: coarse)').matches) return;
     const updateViewport = () => {
       if (viewport.scale !== 1) {
         element.style.removeProperty('--dialog-height');
@@ -62,7 +62,7 @@ export function Modal({ open, onClose, title, description, children, footer, foc
     const focusable = () => [...dialog.querySelectorAll<HTMLElement>(
       'button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, a[href], [tabindex="0"]',
     )].filter(element => element.getClientRects().length > 0);
-    const firstField = focusFieldOnTouch || !window.matchMedia('(pointer: coarse)').matches
+    const firstField = focusFieldOnTouch || !window.matchMedia?.('(pointer: coarse)').matches
       ? focusable().find(element => element.matches('input, select, textarea'))
       : undefined;
     (firstField ?? dialog).focus({ preventScroll: true });
