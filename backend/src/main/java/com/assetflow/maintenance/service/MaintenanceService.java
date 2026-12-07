@@ -166,6 +166,7 @@ public class MaintenanceService {
             UserPrincipal actor,
             String clientIp
     ) {
+        Asset asset = lockAssetForMaintenance(id);
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
 
@@ -178,9 +179,6 @@ public class MaintenanceService {
         if (targetStatus == MaintenanceStatus.COMPLETED) {
             throw new BusinessRuleException("Use the completion endpoint to complete maintenance with post-repair condition");
         }
-
-        Asset asset = assetRepository.findByIdForUpdate(record.getAsset().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Asset", record.getAsset().getId()));
 
         if (targetStatus == MaintenanceStatus.IN_PROGRESS && record.getStartDate() == null) {
             record.setStartDate(LocalDate.now());
@@ -196,8 +194,10 @@ public class MaintenanceService {
                 boolean hasActiveAssignment = assignmentRepository.existsByAssetIdAndStatus(
                         asset.getId(), AssignmentStatus.ACTIVE);
                 asset.setStatus(hasActiveAssignment ? AssetStatus.ASSIGNED : AssetStatus.AVAILABLE);
-                assetRepository.save(asset);
+            } else {
+                asset.setStatus(AssetStatus.IN_REPAIR);
             }
+            assetRepository.save(asset);
         }
 
         auditLogService.record(
@@ -217,15 +217,13 @@ public class MaintenanceService {
             UserPrincipal actor,
             String clientIp
     ) {
+        Asset asset = lockAssetForMaintenance(id);
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
 
         if (!ACTIVE_STATUSES.contains(record.getStatus())) {
             throw new BusinessRuleException("Only REPORTED or IN_PROGRESS maintenance records can be completed");
         }
-
-        Asset asset = assetRepository.findByIdForUpdate(record.getAsset().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Asset", record.getAsset().getId()));
 
         LocalDate completionDate = request.completionDate() != null ? request.completionDate() : LocalDate.now();
         if (completionDate.isBefore(record.getReportedDate())) {
@@ -251,7 +249,9 @@ public class MaintenanceService {
         record.setResolutionNotes(trimToNull(request.resolutionNotes()));
         maintenanceRepository.save(record);
 
-        if (!otherActive) {
+        if (otherActive) {
+            asset.setStatus(AssetStatus.IN_REPAIR);
+        } else {
             asset.setCondition(request.postRepairCondition());
             if (request.postRepairCondition() == AssetCondition.DAMAGED) {
                 asset.setStatus(AssetStatus.RETIRED);
@@ -259,8 +259,8 @@ public class MaintenanceService {
             } else {
                 asset.setStatus(hasActiveAssignment ? AssetStatus.ASSIGNED : AssetStatus.AVAILABLE);
             }
-            assetRepository.save(asset);
         }
+        assetRepository.save(asset);
 
         auditLogService.record(
                 actor.getId(), actor.getUsername(), "MAINTENANCE_COMPLETED", "MAINTENANCE", record.getId(),
@@ -297,6 +297,13 @@ public class MaintenanceService {
 
         return maintenanceMapper.toResponse(
                 maintenanceRepository.findWithDetailsById(id).orElse(record));
+    }
+
+    private Asset lockAssetForMaintenance(UUID maintenanceId) {
+        UUID assetId = maintenanceRepository.findAssetIdById(maintenanceId)
+                .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", maintenanceId));
+        return assetRepository.findByIdForUpdate(assetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Asset", assetId));
     }
 
     private User resolveTechnician(UUID technicianId) {

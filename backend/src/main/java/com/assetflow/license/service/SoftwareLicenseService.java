@@ -7,11 +7,13 @@ import com.assetflow.config.AppProperties;
 import com.assetflow.employee.entity.Employee;
 import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.repository.EmployeeSpecifications;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.exception.ConflictException;
 import com.assetflow.exception.ResourceNotFoundException;
 import com.assetflow.license.dto.LicenseAllocateRequest;
 import com.assetflow.license.dto.LicenseAssignmentResponse;
+import com.assetflow.license.dto.LicenseEmployeeOption;
 import com.assetflow.license.dto.LicenseRevokeRequest;
 import com.assetflow.license.dto.SoftwareLicenseRequest;
 import com.assetflow.license.dto.SoftwareLicenseResponse;
@@ -261,6 +263,26 @@ public class SoftwareLicenseService {
                 licenseAssignmentRepository.findByLicenseIdOrderByAssignedAtDesc(licenseId, pageable),
                 licenseMapper::toAssignmentResponse
         );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<LicenseEmployeeOption> findEligibleEmployees(UUID licenseId, String search, Pageable pageable) {
+        if (!licenseRepository.existsById(licenseId)) {
+            throw new ResourceNotFoundException("SoftwareLicense", licenseId);
+        }
+        var eligible = EmployeeSpecifications.withFilters(search, null, EmploymentStatus.ACTIVE)
+                .and((employee, query, cb) -> {
+                    var activeAllocation = query.subquery(UUID.class);
+                    var allocation = activeAllocation.from(LicenseAssignment.class);
+                    activeAllocation.select(allocation.get("id")).where(
+                            cb.equal(allocation.get("license").get("id"), licenseId),
+                            cb.equal(allocation.get("employee").get("id"), employee.get("id")),
+                            cb.equal(allocation.get("status"), LicenseAssignmentStatus.ACTIVE));
+                    return cb.not(cb.exists(activeAllocation));
+                });
+        return PageResponse.from(employeeRepository.findAll(eligible, pageable),
+                employee -> new LicenseEmployeeOption(employee.getId(),
+                        employee.getFullName() + " (" + employee.getEmployeeCode() + ")"));
     }
 
     @Transactional(readOnly = true)

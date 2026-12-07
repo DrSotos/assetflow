@@ -3,6 +3,7 @@ package com.assetflow.license.controller;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.license.dto.LicenseAllocateRequest;
 import com.assetflow.license.dto.LicenseAssignmentResponse;
+import com.assetflow.license.dto.LicenseEmployeeOption;
 import com.assetflow.license.dto.LicenseRevokeRequest;
 import com.assetflow.license.dto.SoftwareLicenseRequest;
 import com.assetflow.license.dto.SoftwareLicenseResponse;
@@ -139,5 +140,16 @@ public class SoftwareLicenseController {
             @PageableDefault(size = 20) Pageable pageable
     ) {
         return ResponseEntity.ok(licenseService.findAssignments(id, pageable));
+    }
+
+    @GetMapping("/{id}/eligible-employees")
+    @PreAuthorize("hasAuthority('LICENSE_WRITE') and hasAuthority('EMPLOYEE_READ')")
+    @Operation(summary = "List active employees without an active allocation for this license")
+    public ResponseEntity<PageResponse<LicenseEmployeeOption>> listEligibleEmployees(
+            @PathVariable UUID id,
+            @RequestParam(required = false) String search,
+            @PageableDefault(size = 20, sort = {"lastName", "firstName", "id"}) Pageable pageable
+    ) {
+        return ResponseEntity.ok(licenseService.findEligibleEmployees(id, search, pageable));
     }
 }

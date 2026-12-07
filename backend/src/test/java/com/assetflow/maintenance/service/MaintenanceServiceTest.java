@@ -8,6 +8,7 @@ import com.assetflow.assignment.entity.AssignmentStatus;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.maintenance.dto.CompleteMaintenanceRequest;
+import com.assetflow.maintenance.dto.MaintenanceStatusUpdateRequest;
 import com.assetflow.maintenance.entity.MaintenancePriority;
 import com.assetflow.maintenance.entity.MaintenanceRecord;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
@@ -33,6 +34,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -89,6 +91,7 @@ class MaintenanceServiceTest {
         record.setReportedDate(LocalDate.now().minusDays(2));
         record.setStatus(MaintenanceStatus.IN_PROGRESS);
         record.setPriority(MaintenancePriority.HIGH);
+        when(maintenanceRepository.findAssetIdById(record.getId())).thenReturn(Optional.of(asset.getId()));
     }
 
     @Test
@@ -126,5 +129,43 @@ class MaintenanceServiceTest {
 
         assertThat(asset.getStatus()).isEqualTo(AssetStatus.RETIRED);
         assertThat(asset.getRetiredAt()).isNotNull();
+    }
+
+    @Test
+    void shouldStayInRepairWhenCompletingOneOfTwoOpenTickets() {
+        when(maintenanceRepository.findWithDetailsById(record.getId())).thenReturn(Optional.of(record));
+        when(assetRepository.findByIdForUpdate(asset.getId())).thenReturn(Optional.of(asset));
+        when(maintenanceRepository.existsByAssetIdAndIdNotAndStatusIn(any(), any(), any())).thenReturn(true);
+
+        assertThat(maintenanceService.complete(record.getId(),
+                new CompleteMaintenanceRequest(LocalDate.now(), null, AssetCondition.GOOD, null),
+                techPrincipal, "127.0.0.1").status()).isEqualTo(MaintenanceStatus.COMPLETED);
+        assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_REPAIR);
+    }
+
+    @Test
+    void shouldStayInRepairAfterFirstCancellationAndRestoreAssignmentAfterLast() {
+        when(maintenanceRepository.findWithDetailsById(record.getId())).thenReturn(Optional.of(record));
+        when(assetRepository.findByIdForUpdate(asset.getId())).thenReturn(Optional.of(asset));
+        when(maintenanceRepository.existsByAssetIdAndIdNotAndStatusIn(any(), any(), any())).thenReturn(true);
+        var cancel = new MaintenanceStatusUpdateRequest(MaintenanceStatus.CANCELLED);
+
+        maintenanceService.updateStatus(record.getId(), cancel, techPrincipal, "127.0.0.1");
+        assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_REPAIR);
+
+        MaintenanceRecord last = new MaintenanceRecord();
+        last.setId(UUID.randomUUID());
+        last.setStatus(MaintenanceStatus.REPORTED);
+        last.setAsset(asset);
+        last.setReportedByUser(record.getReportedByUser());
+        when(maintenanceRepository.findAssetIdById(last.getId())).thenReturn(Optional.of(asset.getId()));
+        when(maintenanceRepository.findWithDetailsById(last.getId())).thenReturn(Optional.of(last));
+        when(maintenanceRepository.existsByAssetIdAndIdNotAndStatusIn(
+                eq(asset.getId()), eq(last.getId()), any()))
+                .thenReturn(false);
+        when(assignmentRepository.existsByAssetIdAndStatus(asset.getId(), AssignmentStatus.ACTIVE)).thenReturn(true);
+
+        maintenanceService.updateStatus(last.getId(), cancel, techPrincipal, "127.0.0.1");
+        assertThat(asset.getStatus()).isEqualTo(AssetStatus.ASSIGNED);
     }
 }

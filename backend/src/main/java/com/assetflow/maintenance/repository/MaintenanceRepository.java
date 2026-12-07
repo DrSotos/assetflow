@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.lang.Nullable;
 
 import java.math.BigDecimal;
@@ -21,6 +22,9 @@ public interface MaintenanceRepository extends JpaRepository<MaintenanceRecord, 
 
     @EntityGraph(attributePaths = {"asset", "asset.category", "reportedByUser", "assignedTechnician"})
     Optional<MaintenanceRecord> findWithDetailsById(UUID id);
+
+    @Query("SELECT m.asset.id FROM MaintenanceRecord m WHERE m.id = :id")
+    Optional<UUID> findAssetIdById(@Param("id") UUID id);
 
     @Override
     @EntityGraph(attributePaths = {"asset", "asset.category", "reportedByUser", "assignedTechnician"})

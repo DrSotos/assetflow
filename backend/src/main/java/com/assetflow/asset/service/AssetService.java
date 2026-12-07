@@ -43,6 +43,7 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -100,6 +101,7 @@ public class AssetService {
 
     @Transactional
     public AssetResponse create(AssetCreateRequest request, UserPrincipal actor, String clientIp) {
+        validateWarrantyDates(request.purchaseDate(), request.warrantyExpirationDate());
         String assetTag = normalizeTag(request.assetTag());
         String serialNumber = trimToNull(request.serialNumber());
 
@@ -146,6 +148,7 @@ public class AssetService {
         Asset asset = assetRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Asset", id));
 
+        validateWarrantyDates(request.purchaseDate(), request.warrantyExpirationDate());
         String assetTag = normalizeTag(request.assetTag());
         String serialNumber = trimToNull(request.serialNumber());
 
@@ -235,6 +238,9 @@ public class AssetService {
             if (hasActiveAssignment) {
                 throw new BusinessRuleException("Close the active assignment before marking asset as LOST");
             }
+            if (hasActiveMaintenance) {
+                throw new BusinessRuleException("Cannot mark asset LOST while active maintenance exists");
+            }
         }
 
         asset.setStatus(targetStatus);
@@ -271,6 +277,12 @@ public class AssetService {
                 "Deleted unreferenced asset " + assetTag,
                 Map.of("assetTag", assetTag), null, clientIp
         );
+    }
+
+    private void validateWarrantyDates(LocalDate purchaseDate, LocalDate warrantyExpirationDate) {
+        if (purchaseDate != null && warrantyExpirationDate != null && warrantyExpirationDate.isBefore(purchaseDate)) {
+            throw new BusinessRuleException("Warranty expiration cannot be earlier than the purchase date.");
+        }
     }
 
     @Transactional(readOnly = true)
