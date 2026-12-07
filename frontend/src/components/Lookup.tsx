@@ -41,7 +41,7 @@ function Lookup({ id, name, label, load, scope, initial, required, exclude }: {
   const items = rows.filter(row => row.id !== exclude).map(row => ({ value: row.id, label: row.label }));
   if (picked && !items.some(item => item.value === picked.value)) items.unshift(picked);
   return <div className="space-y-2">
-    <Input aria-label={`Search ${label.toLowerCase()} options`} placeholder={`Search ${label.toLowerCase()}`} value={search}
+    <Input id={`${id}-search`} aria-label={`Search ${label.toLowerCase()} options`} placeholder={`Search ${label.toLowerCase()}`} value={search}
       onChange={event => setSearch(event.target.value)} onKeyDown={event => {
         if (event.key !== 'Enter') return;
         event.preventDefault();

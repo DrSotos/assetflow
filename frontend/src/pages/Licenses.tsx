@@ -7,16 +7,21 @@ import { employeeLookup, lookupField } from '@/components/Lookup';
 import { AddButton, EditorDialog, Filter, PageHeader, Records, SearchBox, numeric, optional, options, read, useListState, type Column, type Editor, type Field } from '@/components/Records';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/Feedback';
+import { Input } from '@/components/ui/FormControls';
 import { licenseStatuses, licenseTypes } from '@/lib/domain';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { licenseService } from '@/services/domainServices';
 import type { LicenseAssignmentResponse, LicenseStatus, LicenseType, SoftwareLicenseResponse } from '@/types/api';
 
 function licenseEditor(row?: SoftwareLicenseResponse): Editor {
+  const canMaskText = CSS.supports('-webkit-text-security', 'disc');
   const fields: Field[] = [
     { name: 'softwareName', label: 'Software', value: row?.softwareName, required: true, maxLength: 150 },
     { name: 'softwareVendor', label: 'Vendor', value: row?.softwareVendor, required: true, maxLength: 150 },
-    { name: 'licenseKey', label: row ? 'Replacement key' : 'License key', type: 'password', maxLength: 500, help: row ? 'Leave blank to keep the current key.' : undefined },
+    { name: 'licenseKey', label: row ? 'Replacement key' : 'License key',
+      help: row ? 'Leave blank to keep the current key.' : undefined,
+      render: id => <Input id={id} name="licenseKey" type={canMaskText ? 'text' : 'password'} maxLength={500}
+        autoComplete="off" spellCheck={false} autoCapitalize="none" className="[-webkit-text-security:disc]" /> },
     { name: 'licenseType', label: 'License type', value: row?.licenseType ?? 'SUBSCRIPTION', items: options(licenseTypes), required: true },
     { name: 'totalPurchasedSeats', label: 'Purchased seats', value: row?.totalPurchasedSeats ?? 1, type: 'number', min: Math.max(1, row?.allocatedSeats ?? 0), step: 1, required: true },
     { name: 'status', label: 'Status', value: row?.status ?? 'ACTIVE', items: options(licenseStatuses), required: true },

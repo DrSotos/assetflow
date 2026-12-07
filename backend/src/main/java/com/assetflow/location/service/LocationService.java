@@ -16,6 +16,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -73,14 +74,14 @@ public class LocationService {
             throw new ConflictException("Location already exists with name: " + name);
         }
 
-        String oldName = location.getName();
+        Map<String, Object> oldValues = auditSnapshot(location);
         applyFields(location, request, name);
         Location saved = locationRepository.save(location);
 
         auditLogService.record(
                 actor.getId(), actor.getUsername(), "LOCATION_UPDATED", "LOCATION", saved.getId(),
                 "Updated location " + saved.getName(),
-                Map.of("name", oldName), Map.of("name", saved.getName()), clientIp
+                oldValues, auditSnapshot(saved), clientIp
         );
 
         return locationMapper.toResponse(saved);
@@ -92,6 +93,16 @@ public class LocationService {
         location.setFloor(trimToNull(request.floor()));
         location.setOfficeAddress(trimToNull(request.officeAddress()));
         location.setDescription(trimToNull(request.description()));
+    }
+
+    private Map<String, Object> auditSnapshot(Location location) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("name", location.getName());
+        snapshot.put("building", location.getBuilding());
+        snapshot.put("floor", location.getFloor());
+        snapshot.put("officeAddress", location.getOfficeAddress());
+        snapshot.put("description", location.getDescription());
+        return snapshot;
     }
 
     private String trimToNull(String value) {

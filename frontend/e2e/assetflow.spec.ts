@@ -118,8 +118,9 @@ test('manual sign-in works while an old session refresh is still pending', async
 
 test('employee self-service and API permissions also hold on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/dashboard');
   await signIn(page, 'employee');
+  await expect(page).toHaveURL(/\/my-equipment$/);
   await expect(heading(page, 'My equipment')).toBeVisible();
   await expect(heading(page, 'Assigned equipment')).toBeVisible();
 
@@ -138,6 +139,13 @@ test('employee self-service and API permissions also hold on mobile', async ({ p
     return response.status;
   });
   expect(status).toBe(403);
+});
+
+test('sign-in restores an allowed destination with its query and fragment', async ({ page }) => {
+  await page.goto('/settings?from=bookmark#account');
+  await signIn(page, 'employee');
+  await expect(page).toHaveURL(/\/settings\?from=bookmark#account$/);
+  await expect(heading(page, 'Settings')).toBeVisible();
 });
 
 test('equipment, maintenance, licensing and reporting persist through the API', async ({ page }) => {
@@ -217,13 +225,23 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await assetRow().getByRole('button', { name: 'Transfer', exact: true }).click();
     await chooseMatchingOption(page, 'New employee', /Elena Papadopoulou/);
     await submitDialog(page, 'Confirm transfer');
+    await page.reload();
     await expect(assetRow()).toContainText('Elena Papadopoulou');
+    await expect(assetRow()).toHaveCount(1);
     await assetRow().getByRole('button', { name: 'Return', exact: true }).click();
     await field(page, 'Return condition').selectOption('GOOD');
     await submitDialog(page, 'Confirm return');
     await page.getByRole('link', { name: 'View history', exact: true }).click();
     await expect(heading(page, 'Assignment history')).toBeVisible();
+    await page.reload();
     await expect(assetRow()).toHaveCount(2);
+    await expect(assetRow().filter({ hasText: employee }).getByText('TRANSFERRED', { exact: true })).toBeVisible();
+    await expect(assetRow().filter({ hasText: 'Elena Papadopoulou' }).getByText('RETURNED', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Active assignments', exact: true }).click();
+    await page.getByLabel('Assignment view').selectOption('all');
+    await expect(assetRow()).toHaveCount(2);
+    await expect(assetRow().filter({ hasText: employee }).getByText('TRANSFERRED', { exact: true })).toBeVisible();
+    await expect(assetRow().filter({ hasText: 'Elena Papadopoulou' }).getByText('RETURNED', { exact: true })).toBeVisible();
   });
 
   await test.step('report and complete maintenance', async () => {
@@ -243,13 +261,33 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
   });
 
   await test.step('allocate and revoke the only license seat', async () => {
+    const initialKey = `QA-FIXTURE-${id}`;
+    const replacementKey = `QA-REPLACEMENT-${id}`;
     await navigate(page, 'Software licenses');
     await button(page, 'Add license').click();
     await field(page, 'Software').fill(license);
     await field(page, 'Vendor').fill('QA Vendor');
+    await expect(field(page, 'License key')).toHaveAttribute('type', 'text');
+    await expect(field(page, 'License key')).toHaveCSS('-webkit-text-security', 'disc');
+    await field(page, 'License key').fill(initialKey);
     await field(page, 'Purchase date').fill('2025-01-15');
     await submitDialog(page);
     await page.getByRole('link', { name: license, exact: true }).click();
+    await expect(page.getByText(initialKey, { exact: true })).toHaveCount(0);
+    await button(page, 'Reveal key').click();
+    await expect(page.getByText(initialKey, { exact: true })).toBeVisible();
+    await button(page, 'Hide key').click();
+    await button(page, 'Edit license').click();
+    await expect(field(page, 'Replacement key')).toHaveAttribute('type', 'text');
+    await expect(field(page, 'Replacement key')).toHaveCSS('-webkit-text-security', 'disc');
+    await expect(field(page, 'Replacement key')).toHaveValue('');
+    await field(page, 'Replacement key').fill(replacementKey);
+    await submitDialog(page);
+    await page.reload();
+    await expect(page.getByText(replacementKey, { exact: true })).toHaveCount(0);
+    await button(page, 'Reveal key').click();
+    await expect(page.getByText(replacementKey, { exact: true })).toBeVisible();
+    await button(page, 'Hide key').click();
     await button(page, 'Allocate seat').click();
     await chooseMatchingOption(page, 'Employee', new RegExp(employee));
     await submitDialog(page, 'Allocate seat');
@@ -295,31 +333,62 @@ test('organization changes, user administration and audit records are saved', as
   await button(page, 'Add department').click();
   await field(page, 'Department code').fill(`QA-${id}`);
   await field(page, 'Name').fill(department);
+  await field(page, 'Description').fill('Initial QA description');
   await submitDialog(page);
   await expect(page.getByRole('cell', { name: department, exact: true })).toBeVisible();
+  await page.getByRole('row').filter({ hasText: department }).getByRole('button', { name: 'Edit', exact: true }).click();
+  await chooseMatchingOption(page, 'Manager', /Elena Papadopoulou/);
+  await field(page, 'Description').fill('Updated QA description');
+  await submitDialog(page);
 
   await navigate(page, 'Locations');
   await button(page, 'Add location').click();
   await field(page, 'Name').fill(location);
+  await field(page, 'Floor').fill('1');
   await submitDialog(page);
   const locationRow = page.getByRole('row').filter({ hasText: location });
   await locationRow.getByRole('button', { name: 'Edit', exact: true }).click();
   await field(page, 'Building').fill('QA Building');
+  await field(page, 'Floor').fill('2');
   await submitDialog(page);
   await expect(locationRow).toContainText('QA Building');
 
   await navigate(page, 'Settings');
+  await button(page, 'Change password').click();
+  await expect(field(page, 'Current password')).toHaveAttribute('autocomplete', 'current-password');
+  await expect(field(page, 'New password')).toHaveAttribute('autocomplete', 'new-password');
+  await expect(field(page, 'Confirm new password')).toHaveAttribute('autocomplete', 'new-password');
+  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   await button(page, 'Add user').click();
   await field(page, 'Username').fill(username);
   await field(page, 'Initial password').fill('QATestInitial!2026');
   await field(page, 'Email').fill(`${username}@example.test`);
-  await dialog(page).getByRole('checkbox', { name: 'Employee', exact: true }).check();
+  const employeeRole = dialog(page).getByRole('group', { name: 'Roles' }).getByRole('checkbox', { name: 'Employee', exact: true });
+  await employeeRole.press('Space');
+  await expect(employeeRole).toBeChecked();
+  expect(await dialog(page).locator('label[for]').evaluateAll(labels => labels.every(label => (label as HTMLLabelElement).control !== null))).toBe(true);
   await submitDialog(page);
+  await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(employeeRole).toBeChecked();
+  expect(await dialog(page).locator('label[for]').evaluateAll(labels => labels.every(label => (label as HTMLLabelElement).control !== null))).toBe(true);
+  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Reset password' }).click();
   await field(page, 'New password').fill('QATestReset!2026');
   await submitDialog(page, 'Reset password');
 
   await navigate(page, 'Audit log');
+  for (const [event, before, after] of [
+    [`Updated location ${location}`, { floor: '1' }, { floor: '2', building: 'QA Building' }],
+    [`Updated department ${department}`, { description: 'Initial QA description', managerName: null },
+      { description: 'Updated QA description', managerName: 'Elena Papadopoulou' }],
+  ] as const) {
+    await button(page, event).click();
+    const snapshots = dialog(page).locator('pre');
+    await expect(snapshots).toHaveCount(2);
+    expect(JSON.parse(await snapshots.nth(0).innerText())).toMatchObject(before);
+    expect(JSON.parse(await snapshots.nth(1).innerText())).toMatchObject(after);
+    await dialog(page).getByRole('button', { name: 'Close modal' }).click();
+  }
   await button(page, `Administrator reset password for user ${username}`).click();
   await expect(dialog(page)).toContainText('USER_PASSWORD_RESET');
   await dialog(page).getByRole('button', { name: 'Close modal' }).click();

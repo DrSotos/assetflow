@@ -27,6 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.util.Set;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -156,7 +157,9 @@ class CoreBusinessWorkflowIntegrationTest {
         mockMvc.perform(get("/api/v1/assets/" + assetId + "/assignments")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalElements").value(2));
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[?(@.id == '%s')].status", assignId).value(contains("TRANSFERRED")))
+                .andExpect(jsonPath("$.content[?(@.status == 'ACTIVE')].employeeId").value(contains(emp2Id)));
 
         // Return from Bob
         mockMvc.perform(post("/api/v1/assignments/" + secondAssignId + "/return")
@@ -165,6 +168,12 @@ class CoreBusinessWorkflowIntegrationTest {
                         .content("{\"returnCondition\":\"GOOD\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RETURNED"));
+
+        mockMvc.perform(get("/api/v1/assignments/history")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == '%s')].status", assignId).value(contains("TRANSFERRED")))
+                .andExpect(jsonPath("$.content[?(@.id == '%s')].status", secondAssignId).value(contains("RETURNED")));
 
         // Software license seat capacity enforcement
         String licRes = mockMvc.perform(post("/api/v1/licenses")

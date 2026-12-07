@@ -32,6 +32,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -112,6 +113,33 @@ class DepartmentServiceTest {
         assertThatThrownBy(() -> departmentService.update(
                 missingId, new DepartmentRequest("IT", "IT Ops", null, null), adminPrincipal, "127.0.0.1"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void shouldAuditManagerAndDescriptionChangesWithoutRenamingDepartment() {
+        UUID id = UUID.randomUUID();
+        Department department = new Department();
+        department.setId(id);
+        department.setCode("IT");
+        department.setName("IT Ops");
+        department.setDescription("Original description");
+        Employee manager = new Employee();
+        manager.setId(UUID.randomUUID());
+        manager.setFirstName("QA");
+        manager.setLastName("Manager");
+        when(departmentRepository.findWithManagerById(id)).thenReturn(Optional.of(department));
+        when(employeeRepository.findById(manager.getId())).thenReturn(Optional.of(manager));
+        when(departmentRepository.save(department)).thenReturn(department);
+
+        departmentService.update(id, new DepartmentRequest("IT", "IT Ops", "New description", manager.getId()),
+                adminPrincipal, "127.0.0.1");
+
+        verify(auditLogService).record(eq(adminPrincipal.getId()), eq("it.admin"), eq("DEPARTMENT_UPDATED"),
+                eq("DEPARTMENT"), eq(id), any(),
+                assertArg(before -> assertThat(before).containsEntry("managerId", null).containsEntry("description", "Original description")),
+                assertArg(after -> assertThat(after).containsEntry("managerId", manager.getId().toString())
+                        .containsEntry("managerName", "QA Manager").containsEntry("description", "New description")),
+                eq("127.0.0.1"));
     }
 
     @Test

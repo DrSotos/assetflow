@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -105,7 +106,7 @@ public class DepartmentService {
             throw new ConflictException("Department name already exists: " + name);
         }
 
-        Map<String, Object> oldValues = Map.of("code", department.getCode(), "name", department.getName());
+        Map<String, Object> oldValues = auditSnapshot(department);
 
         department.setCode(code);
         department.setName(name);
@@ -117,7 +118,7 @@ public class DepartmentService {
         auditLogService.record(
                 actor.getId(), actor.getUsername(), "DEPARTMENT_UPDATED", "DEPARTMENT", saved.getId(),
                 "Updated department " + saved.getName(),
-                oldValues, Map.of("code", saved.getCode(), "name", saved.getName()), clientIp
+                oldValues, auditSnapshot(saved), clientIp
         );
 
         return toResponse(saved, employeeRepository.countByDepartmentId(id));
@@ -147,6 +148,17 @@ public class DepartmentService {
         }
         return employeeRepository.findById(managerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Manager employee", managerId));
+    }
+
+    private Map<String, Object> auditSnapshot(Department department) {
+        Employee manager = department.getManager();
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("code", department.getCode());
+        snapshot.put("name", department.getName());
+        snapshot.put("description", department.getDescription());
+        snapshot.put("managerId", manager == null ? null : manager.getId().toString());
+        snapshot.put("managerName", manager == null ? null : manager.getFullName());
+        return snapshot;
     }
 
     private DepartmentResponse toResponse(Department dept, long employeeCount) {

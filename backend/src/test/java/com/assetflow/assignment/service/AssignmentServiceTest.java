@@ -195,7 +195,7 @@ class AssignmentServiceTest {
                 actorPrincipal, "127.0.0.1"
         );
 
-        assertThat(active.getStatus()).isEqualTo(AssignmentStatus.RETURNED);
+        assertThat(active.getStatus()).isEqualTo(AssignmentStatus.TRANSFERRED);
         assertThat(result.status()).isEqualTo(AssignmentStatus.ACTIVE);
         assertThat(result.employeeId()).isEqualTo(employee2.getId());
         assertThat(asset.getCurrentEmployee()).isEqualTo(employee2);

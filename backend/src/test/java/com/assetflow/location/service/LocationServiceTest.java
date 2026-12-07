@@ -26,6 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.assertArg;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -95,6 +96,25 @@ class LocationServiceTest {
         assertThatThrownBy(() -> locationService.update(
                 id, new LocationRequest("Thessaloniki Hub", null, null, null, null), adminPrincipal, "127.0.0.1"))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void shouldAuditFloorChangeWithoutRenamingLocation() {
+        UUID id = UUID.randomUUID();
+        Location location = new Location();
+        location.setId(id);
+        location.setName("QA Office");
+        location.setFloor("1");
+        when(locationRepository.findById(id)).thenReturn(Optional.of(location));
+        when(locationRepository.save(location)).thenReturn(location);
+
+        locationService.update(id, new LocationRequest("QA Office", null, "2", null, null), adminPrincipal, "127.0.0.1");
+
+        verify(auditLogService).record(eq(adminPrincipal.getId()), eq("it.admin"), eq("LOCATION_UPDATED"),
+                eq("LOCATION"), eq(id), any(),
+                assertArg(before -> assertThat(before).containsEntry("floor", "1").containsEntry("building", null)),
+                assertArg(after -> assertThat(after).containsEntry("floor", "2").containsEntry("building", null)),
+                eq("127.0.0.1"));
     }
 
     @Test

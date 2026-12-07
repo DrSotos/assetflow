@@ -20,7 +20,7 @@ export function Settings() {
   const [changing, setChanging] = useState(false);
   const passwordEditor: Editor = {
     title: 'Change password', fields: [
-      { name: 'currentPassword', label: 'Current password', required: true, type: 'password', maxLength: 128 },
+      { name: 'currentPassword', label: 'Current password', required: true, type: 'password', autoComplete: 'current-password', maxLength: 128 },
       { name: 'newPassword', label: 'New password', required: true, type: 'password', minLength: 8, maxLength: 128 },
       { name: 'confirmPassword', label: 'Confirm new password', required: true, type: 'password', minLength: 8, maxLength: 128 },
     ], submit: async data => {
@@ -46,11 +46,11 @@ export function Settings() {
 
 function userEditor(roles: RoleResponse[], row?: UserResponse): Editor {
   const fields: Field[] = [
-    { name: 'email', label: 'Email', type: 'email', value: row?.email, required: true, maxLength: 255 },
+    { name: 'email', label: 'Email', type: 'email', autoComplete: 'off', value: row?.email, required: true, maxLength: 255 },
     lookupField('employeeId', 'Linked employee', 'employees', employeeLookup(), {
       initial: row?.employeeId ? { value: row.employeeId, label: row.employeeId } : undefined,
     }),
-    { name: 'roles', label: 'Roles', render: id => <div id={id} role="group" aria-label="Roles" className="flex flex-wrap gap-3">
+    { name: 'roles', label: 'Roles', renderGroup: () => <div className="flex flex-wrap gap-3">
       {roles.map(role => <label key={role.name} className="flex items-center gap-1.5 text-sm">
         <input type="checkbox" name="roles" value={role.name} defaultChecked={row?.roles.includes(role.name)} />{options([role.name])[0].label}
       </label>)}
@@ -58,7 +58,7 @@ function userEditor(roles: RoleResponse[], row?: UserResponse): Editor {
     { name: 'enabled', label: 'Enabled', type: 'checkbox', value: String(row?.enabled ?? true) },
   ];
   if (row) fields.push({ name: 'locked', label: 'Locked', type: 'checkbox', value: String(row.locked) });
-  else fields.unshift({ name: 'username', label: 'Username', required: true, maxLength: 50 },
+  else fields.unshift({ name: 'username', label: 'Username', autoComplete: 'off', required: true, maxLength: 50 },
     { name: 'password', label: 'Initial password', required: true, type: 'password', minLength: 8, maxLength: 128 });
   return { title: row ? 'Edit user' : 'Add user', fields, submit: async data => {
     const selectedRoles = data.getAll('roles') as RoleName[];

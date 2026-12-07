@@ -267,7 +267,7 @@ public class AssignmentService {
         User actorUser = userRepository.getReferenceById(actor.getId());
 
         // Close previous assignment without overwriting or deleting history.
-        currentAssignment.setStatus(AssignmentStatus.RETURNED);
+        currentAssignment.setStatus(AssignmentStatus.TRANSFERRED);
         currentAssignment.setActualReturnDate(transferDate);
         currentAssignment.setReturnCondition(conditionAtTransfer);
         currentAssignment.setReturnNotes(trimToNull(request.returnNotes()));

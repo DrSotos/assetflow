@@ -42,7 +42,8 @@ export function SearchBox({ value, onSearch, label = 'Search' }: { value: string
 export function Filter({ label, value, items, onChange, all = true }: {
   label: string; value: string; items: Option[]; onChange: (value: string) => void; all?: boolean;
 }) {
-  return <Select aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="w-auto max-w-full">
+  const id = useId();
+  return <Select id={id} aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="w-auto max-w-full">
     {all && <option value="">All {label.toLowerCase()}</option>}
     {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
   </Select>;
@@ -92,7 +93,8 @@ export type Field = {
   name: string; label: string; value?: string | number | null; required?: boolean;
   type?: 'text' | 'email' | 'password' | 'number' | 'date' | 'textarea' | 'checkbox';
   items?: Option[]; min?: number; max?: number; step?: number; minLength?: number; maxLength?: number;
-  loading?: boolean; error?: string; help?: string; render?: (id: string) => ReactNode;
+  autoComplete?: string;
+  loading?: boolean; error?: string; help?: string; render?: (id: string) => ReactNode; renderGroup?: () => ReactNode;
 };
 
 export const read = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
@@ -146,6 +148,10 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={mutation.isPending} className={review ? 'hidden' : 'grid gap-4 sm:grid-cols-2'}>
         {editor.fields.map(field => {
+          if (field.renderGroup) return <fieldset key={field.name} className="min-w-0 sm:col-span-2">
+            <legend className="mb-1.5 text-sm font-medium">{field.label}</legend>
+            {field.renderGroup()}
+          </fieldset>;
           const fieldId = `${id}-${field.name}`;
           const props = { id: fieldId, name: field.name, required: field.required, defaultValue: field.value ?? undefined };
           return <div key={field.name} className={field.type === 'textarea' || field.render ? 'sm:col-span-2' : undefined}>
@@ -155,7 +161,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
               {field.items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
             </Select> : field.type === 'textarea' ? <Textarea {...props} maxLength={field.maxLength} />
               : field.type === 'checkbox' ? <input id={fieldId} name={field.name} type="checkbox" defaultChecked={field.value === 'true'} />
-              : <Input {...props} type={field.type ?? 'text'} autoComplete={field.type === 'password' ? 'new-password' : undefined}
+              : <Input {...props} type={field.type ?? 'text'} autoComplete={field.autoComplete ?? (field.type === 'password' ? 'new-password' : undefined)}
                 min={field.min} max={field.max} step={field.step} minLength={field.minLength} maxLength={field.maxLength} />}
             {field.help && <p className="mt-1 text-xs text-muted-foreground">{field.help}</p>}
             {field.error && <p role="alert" className="mt-1 text-xs text-destructive">{field.error}</p>}
