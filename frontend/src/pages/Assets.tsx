@@ -40,6 +40,13 @@ function useAssetEditor(row?: AssetResponse) {
 
   return { categories, editor: {
     title: row ? 'Edit asset' : 'Add asset', fields,
+    validate: data => {
+      const purchase = read(data, 'purchaseDate');
+      const warranty = read(data, 'warrantyExpirationDate');
+      if (purchase && warranty && warranty < purchase) {
+        return { field: 'warrantyExpirationDate', message: 'Warranty expiration cannot be earlier than the purchase date.' };
+      }
+    },
     submit: (data: FormData) => {
       const payload: AssetPayload = {
         assetTag: read(data, 'assetTag'), name: read(data, 'name'), categoryId: read(data, 'categoryId'),
@@ -53,18 +60,22 @@ function useAssetEditor(row?: AssetResponse) {
   } satisfies Editor };
 }
 
-const assetColumns: Column<AssetResponse>[] = [
+const assetColumns = (refreshingStatus: boolean): Column<AssetResponse>[] => [
   { label: 'Asset name', sort: 'name', render: row => <Link className="font-medium text-primary hover:underline" to={`/assets/${row.id}`}>{row.name}</Link> },
   { label: 'Asset tag', sort: 'assetTag', render: row => row.assetTag },
   { label: 'Category', render: row => row.categoryName },
   { label: 'Manufacturer', sort: 'manufacturer', render: row => row.manufacturer },
   { label: 'Model', sort: 'model', render: row => row.model },
-  { label: 'Status', sort: 'status', render: row => <StatusBadge value={row.status} /> },
+  { label: 'Status', sort: 'status', render: row => <AssetStatusDisplay value={row.status} refreshing={refreshingStatus} /> },
   { label: 'Condition', sort: 'condition', render: row => <StatusBadge value={row.condition} /> },
   { label: 'Assigned to', render: row => row.currentEmployeeName ?? '—' },
   { label: 'Location', render: row => row.locationName ?? '—' },
   { label: 'Warranty', sort: 'warrantyExpirationDate', render: row => formatDate(row.warrantyExpirationDate) },
 ];
+
+function AssetStatusDisplay({ value, refreshing }: { value: AssetStatus; refreshing: boolean }) {
+  return refreshing ? <span role="status" className="text-muted-foreground">Updating status…</span> : <StatusBadge value={value} />;
+}
 
 export function Assets() {
   const { hasPermission } = useAuth();
@@ -82,6 +93,7 @@ export function Assets() {
   const locations = useQuery({ queryKey: ['locations', 'options'], queryFn: () => allOptions(locationLookup), enabled: hasPermission('LOCATION_READ') });
   const filters = { search: state.search, status, condition, category, departmentId, locationId, sort };
   const query = useQuery({ queryKey: ['assets', state.page, filters], queryFn: () => assetService.list({ ...filters, page: state.page }) });
+  const columns = assetColumns(query.isFetching || query.isPaused);
   const { toast } = useToast();
   const csv = useMutation({ mutationFn: () => assetService.exportCsv(filters), onSuccess: blob => downloadBlob(blob, 'assets.csv'),
     onError: error => toast({ title: 'Export failed', description: extractErrorMessage(error), variant: 'error' }) });
@@ -90,7 +102,7 @@ export function Assets() {
       {hasPermission('ASSET_EXPORT') && <Button variant="outline" disabled={csv.isPending} onClick={() => csv.mutate()}><Download size={16} /> Export CSV</Button>}
       {hasPermission('ASSET_WRITE') && <AddButton onClick={() => setCreating(true)}>Add asset</AddButton>}
     </>} />
-    <Records query={query} columns={[...assetColumns.filter(column => !hidden.includes(column.label)), {
+    <Records query={query} columns={[...columns.filter(column => !hidden.includes(column.label)), {
       label: 'Actions', render: row => <Link className="text-sm font-medium text-primary hover:underline" aria-label={`View ${row.name}`} to={`/assets/${row.id}`}>View</Link>,
     }]} sort={sort}
       onSort={value => { setSort(value); state.setPage(0); }} onPageChange={state.setPage} toolbar={<>
@@ -104,7 +116,7 @@ export function Assets() {
         <details className="relative ml-auto">
           <summary className="cursor-pointer rounded-md border px-3 py-2 text-sm">Columns</summary>
           <div className="absolute right-0 z-10 mt-1 min-w-36 space-y-2 rounded-md border bg-card p-3 shadow-lg">
-            {assetColumns.slice(1).map(column => <label key={column.label} className="flex items-center gap-2 whitespace-nowrap text-sm">
+            {columns.slice(1).map(column => <label key={column.label} className="flex items-center gap-2 whitespace-nowrap text-sm">
               <input type="checkbox" checked={!hidden.includes(column.label)} onChange={event => {
                 const visible = event.target.checked;
                 setHidden(previous => visible ? previous.filter(label => label !== column.label) : [...previous, column.label]);
@@ -137,10 +149,10 @@ export const maintenanceColumns: Column<MaintenanceResponse>[] = [
 export function AssetDetail() {
   const { id = '' } = useParams();
   const query = useQuery({ queryKey: ['asset', id], queryFn: () => assetService.getById(id) });
-  return <QueryContent query={query}>{row => <AssetRecord key={id} row={row} />}</QueryContent>;
+  return <QueryContent query={query}>{row => <AssetRecord key={id} row={row} refreshingStatus={query.isFetching || query.isPaused} />}</QueryContent>;
 }
 
-function AssetRecord({ row }: { row: AssetResponse }) {
+function AssetRecord({ row, refreshingStatus }: { row: AssetResponse; refreshingStatus: boolean }) {
   const auth = useAuth();
   const navigate = useNavigate();
   const [action, setAction] = useState<'edit' | 'status' | 'delete'>();
@@ -149,7 +161,7 @@ function AssetRecord({ row }: { row: AssetResponse }) {
   const { editor } = useAssetEditor(row);
   const assignments = useQuery({ queryKey: ['asset', row.id, 'assignments', assignPage], queryFn: () => assetService.getAssignments(row.id, assignPage), enabled: auth.hasPermission('ASSIGNMENT_READ') });
   const maintenance = useQuery({ queryKey: ['asset', row.id, 'maintenance', repairPage], queryFn: () => assetService.getMaintenance(row.id, repairPage), enabled: auth.hasPermission('MAINTENANCE_READ') });
-  const canChangeStatus = !['ASSIGNED', 'IN_REPAIR'].includes(row.status);
+  const canChangeStatus = !refreshingStatus && !['ASSIGNED', 'IN_REPAIR'].includes(row.status);
   const statusEditor: Editor = { title: 'Change asset status', fields: [
     { name: 'status', label: 'New status', items: options(['AVAILABLE', 'RETIRED', 'LOST'].filter(value => value !== row.status)), required: true },
     { name: 'reason', label: 'Reason', type: 'textarea', maxLength: 1000 },
@@ -164,7 +176,7 @@ function AssetRecord({ row }: { row: AssetResponse }) {
       {auth.hasPermission('ASSET_DELETE') && <Button variant="destructive" onClick={() => setAction('delete')}>Delete</Button>}
     </>} />
     <Details entries={[
-      ['Status', <StatusBadge value={row.status} />], ['Condition', <StatusBadge value={row.condition} />], ['Category', row.categoryName],
+      ['Status', <AssetStatusDisplay value={row.status} refreshing={refreshingStatus} />], ['Condition', <StatusBadge value={row.condition} />], ['Category', row.categoryName],
       ['Manufacturer', row.manufacturer], ['Model', row.model], ['Serial number', row.serialNumber],
       ['Location', row.locationName], ['Assigned to', row.currentEmployeeName], ['Supplier', row.supplier],
       ['Purchase date', formatDate(row.purchaseDate)], ['Purchase price', formatCurrency(row.purchasePrice)],

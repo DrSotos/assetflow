@@ -103,17 +103,19 @@ export const read = (data: FormData, key: string) => String(data.get(key) ?? '')
 export const optional = (data: FormData, key: string) => read(data, key) || null;
 export const numeric = (data: FormData, key: string) => optional(data, key) === null ? null : Number(read(data, key));
 
+type EditorError = string | { field: string; message: string };
+
 export type Editor = {
   title: string; fields: Field[]; submit: (data: FormData) => Promise<unknown>;
   label?: string; message?: string; destructive?: boolean; review?: boolean;
-  validate?: (data: FormData) => string | undefined;
+  validate?: (data: FormData) => EditorError | undefined;
 };
 
 export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close: () => void; onSaved?: () => void }) {
   const id = useId();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const [formError, setFormError] = useState('');
+  const [formError, setFormError] = useState<EditorError>();
   const [review, setReview] = useState<{ data: FormData; values: [string, string][] }>();
   const [readyOptions, setReadyOptions] = useState<Record<string, boolean>>({});
   const setOptionsReady = useCallback((name: string, ready: boolean) => {
@@ -141,7 +143,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
     const form = event.currentTarget;
     const data = new FormData(form);
     const error = editor.validate?.(data);
-    setFormError(error ?? '');
+    setFormError(error);
     if (error) return;
     if (!editor.review) {
       mutation.mutate(data);
@@ -154,7 +156,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
     }) });
   };
   return <Modal open onClose={() => { if (!mutation.isPending) close(); }} title={editor.title} description={editor.message}>
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} onChange={() => { if (typeof formError === 'object') setFormError(undefined); }} className="space-y-4">
       <fieldset disabled={mutation.isPending} className={review ? 'hidden' : 'grid gap-4 sm:grid-cols-2'}>
         {editor.fields.map(field => {
           if (field.renderGroup) return <fieldset key={field.name} className="min-w-0 sm:col-span-2">
@@ -162,7 +164,12 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
             {field.renderGroup()}
           </fieldset>;
           const fieldId = `${id}-${field.name}`;
-          const props = { id: fieldId, name: field.name, required: field.required, defaultValue: field.value ?? undefined };
+          const validationError = typeof formError === 'object' && formError.field === field.name ? formError.message : undefined;
+          const props = {
+            id: fieldId, name: field.name, required: field.required, defaultValue: field.value ?? undefined,
+            'aria-invalid': validationError ? true : undefined,
+            'aria-describedby': validationError ? `${fieldId}-error` : undefined,
+          };
           return <div key={field.name} className={field.type === 'textarea' || field.render ? 'sm:col-span-2' : undefined}>
             <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium">{field.label}</label>
             {field.render ? field.render(fieldId, setOptionsReady) : field.items ? <Select key={field.loading ? 'loading' : 'loaded'} {...props} disabled={field.loading || !!field.error}>
@@ -174,6 +181,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
                 min={field.min} max={field.max} step={field.step} minLength={field.minLength} maxLength={field.maxLength} />}
             {field.help && <p className="mt-1 text-xs text-muted-foreground">{field.help}</p>}
             {field.error && <p role="alert" className="mt-1 text-xs text-destructive">{field.error}</p>}
+            {validationError && <p id={`${fieldId}-error`} role="alert" className="mt-1 text-xs text-destructive">{validationError}</p>}
           </div>;
         })}
       </fieldset>
@@ -183,7 +191,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
           <dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd>
         </div>)}</dl>
       </section>}
-      {formError && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
+      {typeof formError === 'string' && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
       {mutation.isError && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{extractErrorMessage(mutation.error)}</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>Cancel</Button>

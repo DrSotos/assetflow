@@ -255,6 +255,10 @@ export const licenseService = {
     apiClient.post<LicenseAssignmentResponse>(`/licenses/${id}/assign`, { employeeId, notes }).then((r) => r.data),
   revoke: (id: string, employeeId: string) =>
     apiClient.post<LicenseAssignmentResponse>(`/licenses/${id}/revoke`, { employeeId }).then((r) => r.data),
+  getEligibleEmployees: (id: string, search: string, page: number) =>
+    apiClient.get<PageResponse<{ id: string; label: string }>>(`/licenses/${id}/eligible-employees`, {
+      params: cleanParams({ search, page }),
+    }).then((r) => r.data),
   getAssignments: (id: string, page = 0, size = 20) =>
     apiClient
       .get<PageResponse<LicenseAssignmentResponse>>(`/licenses/${id}/assignments`, { params: { page, size } })

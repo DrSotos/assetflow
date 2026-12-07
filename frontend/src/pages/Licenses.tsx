@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { Details, QueryContent, Section } from '@/components/Detail';
-import { employeeLookup, lookupField } from '@/components/Lookup';
+import { lookupField } from '@/components/Lookup';
 import { AddButton, EditorDialog, Filter, PageHeader, Records, SearchBox, numeric, optional, options, read, useListState, type Column, type Editor, type Field } from '@/components/Records';
 import { Button } from '@/components/ui/Button';
 import { StatusBadge } from '@/components/ui/Feedback';
@@ -97,7 +97,8 @@ function LicenseRecord({ row }: { row: SoftwareLicenseResponse }) {
   })}>Revoke seat</Button> });
   const allocate: Editor = {
     title: 'Allocate license seat', label: 'Allocate seat',
-    fields: [lookupField('employeeId', 'Employee', 'active-employees', employeeLookup(true), { required: true }),
+    fields: [lookupField('employeeId', 'Employee', `license-eligible-employees:${row.id}`,
+      (search, page) => licenseService.getEligibleEmployees(row.id, search, page), { required: true, waitForOptions: true }),
       { name: 'notes', label: 'Notes', type: 'textarea', maxLength: 1000 }],
     submit: data => licenseService.assign(row.id, read(data, 'employeeId'), optional(data, 'notes') ?? undefined),
   };
@@ -105,7 +106,8 @@ function LicenseRecord({ row }: { row: SoftwareLicenseResponse }) {
     <Link className="text-sm text-primary hover:underline" to="/licenses">← Back to licenses</Link>
     <PageHeader title={row.softwareName} description={row.softwareVendor} actions={writable && <>
       <Button variant="outline" onClick={() => setEditor(licenseEditor(row))}>Edit license</Button>
-      {row.status === 'ACTIVE' && row.availableSeats > 0 && <Button onClick={() => setEditor(allocate)}>Allocate seat</Button>}
+      {hasPermission('EMPLOYEE_READ') && row.status === 'ACTIVE' && row.availableSeats > 0 &&
+        <Button onClick={() => setEditor(allocate)}>Allocate seat</Button>}
     </>} />
     <Details entries={[
       ['Status', <StatusBadge value={row.status} />], ['Type', options([row.licenseType])[0].label],

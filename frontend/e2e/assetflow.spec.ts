@@ -132,7 +132,22 @@ test('assignment picker refreshes asset eligibility when maintenance starts and 
   await field(page, 'Issue title').fill(issue);
   await field(page, 'Description').fill('Test availability during repair');
   await submitDialog(page);
+  const secondIssue = `Picker follow-up ${suffix}`;
+  await button(page, 'Report issue').click();
+  await chooseMatchingOption(page, 'Asset', new RegExp(asset.name));
+  await field(page, 'Issue title').fill(secondIssue);
+  await field(page, 'Description').fill('Keep equipment in repair until this ticket closes');
+  await submitDialog(page);
   await expectPickerAfterMutation(page, 'assets', 'AVAILABLE', 'Available asset', asset.id, false);
+
+  const expectAssetStatus = async (status: 'IN_REPAIR' | 'AVAILABLE') => {
+    await navigate(page, 'Assets');
+    const row = page.getByRole('row').filter({ hasText: asset.assetTag });
+    await expect(row.getByText(status, { exact: true })).toBeVisible();
+    await row.getByRole('link', { name: asset.name, exact: true }).click();
+    await expect(page.locator('dd').getByText(status, { exact: true })).toBeVisible();
+  };
+  await expectAssetStatus('IN_REPAIR');
 
   await navigate(page, 'Maintenance');
   await page.getByRole('link', { name: issue, exact: true }).click();
@@ -141,7 +156,90 @@ test('assignment picker refreshes asset eligibility when maintenance starts and 
   await button(page, 'Complete repair').click();
   await field(page, 'Post-repair condition').selectOption('GOOD');
   await submitDialog(page, 'Complete repair');
+  await expectAssetStatus('IN_REPAIR');
+  await expectPickerAfterMutation(page, 'assets', 'AVAILABLE', 'Available asset', asset.id, false);
+
+  await navigate(page, 'Maintenance');
+  await page.getByRole('link', { name: secondIssue, exact: true }).click();
+  await button(page, 'Cancel repair').click();
+  await submitDialog(page, 'Cancel repair');
+  await expectAssetStatus('AVAILABLE');
   await expectPickerAfterMutation(page, 'assets', 'AVAILABLE', 'Available asset', asset.id, true);
+});
+
+test('asset warranty accepts equal or later dates and rejects earlier dates on create and edit', async ({ page }) => {
+  const suffix = randomUUID().slice(0, 8);
+  const name = `Warranty QA ${suffix}`;
+  const purchaseDate = '2025-03-15';
+  const earlier = '2025-03-14';
+  const later = '2026-03-15';
+  const errorMessage = 'Warranty expiration cannot be earlier than the purchase date.';
+  await page.goto('/');
+  await signIn(page, 'admin');
+  await expect(heading(page, 'Dashboard')).toBeVisible();
+  const token = await page.evaluate(() => localStorage.getItem('assetflow_access_token'));
+  const headers = { Authorization: `Bearer ${token}` };
+  const categories = await page.request.get('/api/v1/asset-categories', { headers });
+  expect(categories.ok()).toBe(true);
+  const laptop = (await categories.json()).find((category: { name: string }) => category.name === 'Laptops');
+  const asset = {
+    name, assetTag: `QA-WARRANTY-${suffix}`, categoryId: laptop.id, condition: 'GOOD',
+    manufacturer: 'QA Vendor', model: 'QA Model', purchaseDate,
+  };
+  const assertInlineError = async () => {
+    await dialog(page).getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(field(page, 'Warranty expiration')).toHaveAccessibleDescription(errorMessage);
+    await expect(field(page, 'Warranty expiration')).toHaveAttribute('aria-invalid', 'true');
+  };
+  const rejectedCreate = await page.request.post('/api/v1/assets', {
+    headers, data: { ...asset, warrantyExpirationDate: earlier },
+  });
+  expect(rejectedCreate.status()).toBe(422);
+  expect((await rejectedCreate.json()).message).toBe(errorMessage);
+
+  await navigate(page, 'Assets');
+  await button(page, 'Add asset').click();
+  await field(page, 'Asset tag').fill(asset.assetTag);
+  await field(page, 'Name').fill(name);
+  await chooseMatchingOption(page, 'Category', /^Laptops$/);
+  await field(page, 'Manufacturer').fill(asset.manufacturer);
+  await field(page, 'Model').fill(asset.model);
+  await field(page, 'Purchase date').fill(purchaseDate);
+  await field(page, 'Warranty expiration').fill(earlier);
+  await assertInlineError();
+  await field(page, 'Warranty expiration').fill(purchaseDate);
+  const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/assets') && response.request().method() === 'POST');
+  await submitDialog(page);
+  const created = await saved;
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+
+  await page.getByRole('link', { name, exact: true }).click();
+  const rejectedEdit = await page.request.put(`/api/v1/assets/${id}`, {
+    headers, data: { ...asset, warrantyExpirationDate: earlier },
+  });
+  expect(rejectedEdit.status()).toBe(422);
+  expect((await rejectedEdit.json()).message).toBe(errorMessage);
+  await button(page, 'Edit asset').click();
+  await expect(field(page, 'Warranty expiration')).toHaveValue(purchaseDate);
+  await field(page, 'Warranty expiration').fill(earlier);
+  await assertInlineError();
+  await field(page, 'Warranty expiration').fill(later);
+  await submitDialog(page);
+  await button(page, 'Edit asset').click();
+  await expect(field(page, 'Warranty expiration')).toHaveValue(later);
+  await field(page, 'Warranty expiration').fill(purchaseDate);
+  await submitDialog(page);
+
+  const validCreate = await page.request.post('/api/v1/assets', {
+    headers, data: { ...asset, assetTag: `QA-VALID-${suffix}`, warrantyExpirationDate: later },
+  });
+  expect(validCreate.status()).toBe(201);
+  expect((await validCreate.json()).warrantyExpirationDate).toBe(later);
+  const optionalEdit = await page.request.put(`/api/v1/assets/${id}`, {
+    headers, data: { ...asset, purchaseDate: null, warrantyExpirationDate: earlier },
+  });
+  expect(optionalEdit.status()).toBe(200);
 });
 
 test('two tabs share one successful refresh and sign-out returns to sign-in', async ({ page, context }) => {
@@ -373,7 +471,7 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
   });
 
-  await test.step('allocate and revoke the only license seat', async () => {
+  await test.step('refresh eligible employees and seat counts after allocation and revocation', async () => {
     const initialKey = `QA-FIXTURE-${id}`;
     const replacementKey = `QA-REPLACEMENT-${id}`;
     await navigate(page, 'Software licenses');
@@ -383,6 +481,7 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await expect(field(page, 'License key')).toHaveAttribute('type', 'text');
     await expect(field(page, 'License key')).toHaveCSS('-webkit-text-security', 'disc');
     await field(page, 'License key').fill(initialKey);
+    await field(page, 'Purchased seats').fill('2');
     await field(page, 'Purchase date').fill('2025-01-15');
     await submitDialog(page);
     await page.getByRole('link', { name: license, exact: true }).click();
@@ -404,11 +503,35 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await button(page, 'Allocate seat').click();
     await chooseMatchingOption(page, 'Employee', new RegExp(employee));
     await submitDialog(page, 'Allocate seat');
+    await expect(page.getByText(/^1 allocated .* 1 available$/)).toBeVisible();
+
+    await button(page, 'Allocate seat').click();
+    const employeeSelect = field(page, 'Employee');
+    await expect(employeeSelect).toBeEnabled();
+    await expect(employeeSelect.getByRole('option', { name: new RegExp(employee) })).toHaveCount(0);
+    const employeeSearch = dialog(page).getByLabel('Search employee options');
+    const filtered = page.waitForResponse(response => {
+      const { pathname, searchParams } = new URL(response.url());
+      return pathname.endsWith('/eligible-employees') && searchParams.get('search') === `EMP-${id}`;
+    });
+    await employeeSearch.fill(`EMP-${id}`);
+    const filteredResponse = await filtered;
+    expect(filteredResponse.ok()).toBe(true);
+    expect((await filteredResponse.json()).content).toEqual([]);
+    await employeeSearch.clear();
+    await chooseMatchingOption(page, 'Employee', /Elena Papadopoulou/);
+    await submitDialog(page, 'Allocate seat');
+    await expect(page.getByText(/^2 allocated .* 0 available$/)).toBeVisible();
     await expect(button(page, 'Allocate seat')).toHaveCount(0);
-    await button(page, 'Revoke seat').click();
+
+    await page.getByRole('row').filter({ hasText: employee }).getByRole('button', { name: 'Revoke seat' }).click();
     await submitDialog(page, 'Revoke seat');
+    await expect(page.getByText(/^1 allocated .* 1 available$/)).toBeVisible();
     await expect(page.getByText('REVOKED', { exact: true })).toBeVisible();
-    await expect(button(page, 'Allocate seat')).toBeVisible();
+    await button(page, 'Allocate seat').click();
+    await chooseMatchingOption(page, 'Employee', new RegExp(employee));
+    await expect(field(page, 'Employee').getByRole('option', { name: /Elena Papadopoulou/ })).toHaveCount(0);
+    await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   });
 
   await test.step('read the report and download the real CSV', async () => {
