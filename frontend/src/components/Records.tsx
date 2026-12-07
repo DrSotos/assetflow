@@ -17,11 +17,11 @@ export function options(values: readonly string[]): Option[] {
 }
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
-  return <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div><h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
+  return <header className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+    <div className="min-w-0 [overflow-wrap:anywhere]"><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
       {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
     </div>
-    {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    {actions && <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">{actions}</div>}
   </header>;
 }
 
@@ -30,12 +30,12 @@ export function AddButton({ children, onClick }: { children: ReactNode; onClick:
 }
 
 export function SearchBox({ value, onSearch, label = 'Search' }: { value: string; onSearch: (value: string) => void; label?: string }) {
-  return <form className="flex items-center gap-2" onSubmit={event => {
+  return <form className="flex w-full min-w-0 items-center gap-2 sm:w-auto" onSubmit={event => {
     event.preventDefault();
     onSearch(String(new FormData(event.currentTarget).get('search')).trim());
   }}>
     <Input key={value} name="search" defaultValue={value} aria-label={label} placeholder={label} className="min-w-0 sm:w-56" />
-    <Button type="submit" variant="outline" size="icon" aria-label={`Submit ${label.toLowerCase()}`}><Search size={16} /></Button>
+    <Button type="submit" variant="outline" size="icon" className="shrink-0" aria-label={`Submit ${label.toLowerCase()}`}><Search size={16} /></Button>
   </form>;
 }
 
@@ -43,7 +43,7 @@ export function Filter({ label, value, items, onChange, all = true }: {
   label: string; value: string; items: Option[]; onChange: (value: string) => void; all?: boolean;
 }) {
   const id = useId();
-  return <Select id={id} aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="w-auto max-w-full">
+  return <Select id={id} aria-label={label} value={value} onChange={event => onChange(event.target.value)} className="w-full sm:w-auto">
     {all && <option value="">All {label.toLowerCase()}</option>}
     {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
   </Select>;
@@ -54,21 +54,42 @@ export type Column<T> = { label: string; render: (row: T) => ReactNode; sort?: s
 export function RecordTable<T extends { id: string }>({ columns, rows, sort, onSort }: {
   columns: Column<T>[]; rows: T[]; sort?: string; onSort?: (sort: string) => void;
 }) {
-  return <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-    <thead className="border-y bg-muted/50 text-xs font-medium text-muted-foreground"><tr>{columns.map(column => {
+  return <div className="min-w-0">
+    {onSort && <div className="border-b px-3 py-2 lg:hidden">
+      <Select aria-label="Sort records" value={sort ?? ''} onChange={event => onSort(event.target.value)}>
+        {!columns.some(column => column.sort && column.sort === sort?.split(',')[0]) && <option value={sort ?? ''} disabled>Sort records</option>}
+        {columns.filter(column => column.sort).flatMap(column => [
+          <option key={`${column.sort},asc`} value={`${column.sort},asc`}>{column.label} (ascending)</option>,
+          <option key={`${column.sort},desc`} value={`${column.sort},desc`}>{column.label} (descending)</option>,
+        ])}
+      </Select>
+    </div>}
+    <div className="lg:overflow-x-auto">
+    <table role="table" className="record-table w-full text-left text-sm">
+    <thead role="rowgroup" className="sr-only border-y bg-muted/50 text-xs font-medium text-muted-foreground lg:not-sr-only lg:table-header-group"><tr role="row">{columns.map(column => {
       const sorted = sort?.split(',')[0] === column.sort && Boolean(column.sort);
       const descending = sorted && sort?.endsWith(',desc');
-      return <th scope="col" key={column.label} className="whitespace-nowrap px-4 py-3"
+      return <th role="columnheader" scope="col" key={column.label} className="whitespace-nowrap px-4 py-3"
         aria-sort={sorted ? descending ? 'descending' : 'ascending' : undefined}>
-        {column.sort && onSort ? <button className="hover:text-foreground" onClick={() => onSort(`${column.sort},${sorted && !descending ? 'desc' : 'asc'}`)}>
+        {column.sort && onSort ? <button type="button" className="hidden hover:text-foreground lg:inline" onClick={() => onSort(`${column.sort},${sorted && !descending ? 'desc' : 'asc'}`)}>
           {column.label} <span aria-hidden="true">{sorted ? descending ? '↓' : '↑' : '↕'}</span>
         </button> : column.label}
+        {column.sort && onSort && <span className="lg:hidden">{column.label}</span>}
       </th>;
     })}</tr></thead>
-    <tbody>{rows.map(row => <tr key={row.id} className="border-b last:border-b-0 hover:bg-muted/30">
-      {columns.map(column => <td key={column.label} className="min-w-24 px-4 py-3 align-middle">{column.render(row)}</td>)}
+    <tbody role="rowgroup">{rows.map(row => <tr role="row" key={row.id} className="lg:border-b lg:last:border-b-0 lg:hover:bg-muted/30">
+      {columns.map((column, index) => {
+        const content = column.render(row);
+        const empty = content == null || content === false;
+        return <td role="cell" key={column.label} data-empty={empty || undefined}
+          className="min-w-0 [overflow-wrap:anywhere] lg:min-w-24 lg:px-4 lg:py-3 lg:align-middle">
+          {index > 0 && <span aria-hidden="true" className="text-xs font-medium text-muted-foreground lg:hidden">{column.label}</span>}
+          <div className="min-w-0">{content}</div>
+        </td>;
+      })}
     </tr>)}</tbody>
-  </table></div>;
+    </table></div>
+  </div>;
 }
 
 export function Records<T extends { id: string }>({ query, columns, onPageChange, toolbar, sort, onSort }: {
@@ -78,7 +99,7 @@ export function Records<T extends { id: string }>({ query, columns, onPageChange
 }) {
   const { data } = query;
   return <Card className="min-w-0">
-    {toolbar && <div className="flex flex-wrap items-center gap-2 p-4">{toolbar}</div>}
+    {toolbar && <div className="record-toolbar flex flex-wrap items-center gap-2 border-b p-3 sm:p-4">{toolbar}</div>}
     {query.isPending && <div aria-label="Loading records" role="status"><TableSkeleton /></div>}
     {query.isError && <ErrorState message={extractErrorMessage(query.error)} onRetry={() => query.refetch()} />}
     {data && !query.isError && <>
@@ -157,7 +178,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
   };
   return <Modal open onClose={() => { if (!mutation.isPending) close(); }} title={editor.title} description={editor.message}>
     <form onSubmit={submit} onChange={() => { if (typeof formError === 'object') setFormError(undefined); }} className="space-y-4">
-      <fieldset disabled={mutation.isPending} className={review ? 'hidden' : 'grid gap-4 sm:grid-cols-2'}>
+      <fieldset disabled={mutation.isPending} className={review ? 'hidden' : 'grid min-w-0 gap-4 sm:grid-cols-2'}>
         {editor.fields.map(field => {
           if (field.renderGroup) return <fieldset key={field.name} className="min-w-0 sm:col-span-2">
             <legend className="mb-1.5 text-sm font-medium">{field.label}</legend>
@@ -170,7 +191,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
             'aria-invalid': validationError ? true : undefined,
             'aria-describedby': validationError ? `${fieldId}-error` : undefined,
           };
-          return <div key={field.name} className={field.type === 'textarea' || field.render ? 'sm:col-span-2' : undefined}>
+          return <div key={field.name} className={`min-w-0 ${field.type === 'textarea' || field.render ? 'sm:col-span-2' : ''}`}>
             <label htmlFor={fieldId} className="mb-1.5 block text-sm font-medium">{field.label}</label>
             {field.render ? field.render(fieldId, setOptionsReady) : field.items ? <Select key={field.loading ? 'loading' : 'loaded'} {...props} disabled={field.loading || !!field.error}>
               <option value="">{field.loading ? 'Loading…' : field.required ? 'Select an option' : 'None'}</option>
@@ -187,13 +208,13 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
       </fieldset>
       {review && <section aria-label="Review assignment" className="rounded-lg border p-4">
         <h3 className="mb-3 text-sm font-semibold">Review assignment</h3>
-        <dl className="grid gap-3 text-sm sm:grid-cols-2">{review.values.map(([label, value]) => <div key={label}>
-          <dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">{review.values.map(([label, value]) => <div key={label} className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value}</dd>
         </div>)}</dl>
       </section>}
       {typeof formError === 'string' && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{formError}</p>}
       {mutation.isError && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{extractErrorMessage(mutation.error)}</p>}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={close} disabled={mutation.isPending}>Cancel</Button>
         {review && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { mutation.reset(); setReview(undefined); }}>Back to edit</Button>}
         <Button type="submit" variant={editor.destructive ? 'destructive' : 'default'} disabled={mutation.isPending || fieldsBlocked}>

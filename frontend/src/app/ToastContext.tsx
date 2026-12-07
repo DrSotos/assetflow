@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex w-full max-w-sm flex-col gap-2 pointer-events-none"
+        className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex max-w-sm flex-col gap-2 sm:left-auto sm:right-4 sm:w-full"
       >
         {toasts.map((t) => (
           <div
@@ -52,7 +52,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             {t.variant === 'success' && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />}
             {t.variant === 'error' && <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />}
             {t.variant === 'info' && <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />}
-            <div className="flex-1 text-sm">
+            <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
               <p className="font-medium text-foreground">{t.title}</p>
               {t.description && <p className="mt-0.5 text-xs text-muted-foreground">{t.description}</p>}
             </div>
@@ -60,7 +60,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => dismiss(t.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              className="grid size-8 shrink-0 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="h-4 w-4" />
             </button>

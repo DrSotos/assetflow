@@ -33,8 +33,8 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
     document.body.style.overflow = 'hidden';
     const focusable = () => [...dialog.querySelectorAll<HTMLElement>(
       'button:enabled, input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, a[href], [tabindex="0"]',
-    )];
-    (dialog.querySelector<HTMLElement>('input:enabled, select:enabled, textarea:enabled') ?? dialog).focus();
+    )].filter(element => element.getClientRects().length > 0);
+    (focusable().find(element => element.matches('input, select, textarea')) ?? dialog).focus({ preventScroll: true });
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -54,7 +54,7 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      previousFocus?.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -62,7 +62,7 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-2 backdrop-blur-[1px] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -71,25 +71,27 @@ export function Modal({ open, onClose, title, description, children, maxWidth = 
         ref={panel}
         tabIndex={-1}
         className={cn(
-          'max-h-[90vh] w-full overflow-y-auto rounded-xl border bg-card p-6 shadow-xl',
+          'max-h-[90vh] w-full min-w-0 overflow-y-auto overscroll-contain rounded-xl border bg-card p-4 shadow-xl supports-[height:100dvh]:max-h-[calc(100dvh-1rem)] sm:p-6 sm:supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]',
           widthClasses[maxWidth]
         )}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0 [overflow-wrap:anywhere]">
             <h2 id={titleId} className="text-lg font-semibold text-foreground">
               {title}
             </h2>
             {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
           </div>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
           >
             <X className="h-4 w-4" />
-          </button>
+          </Button>
         </div>
         {children}
       </div>
@@ -121,7 +123,7 @@ export function ConfirmDialog({
   return (
     <Modal open={open} onClose={onClose} title={title} maxWidth="md">
       <p className="text-sm text-muted-foreground">{message}</p>
-      <div className="mt-6 flex justify-end gap-2">
+      <div className="mt-6 flex flex-wrap justify-end gap-2">
         <Button type="button" variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>

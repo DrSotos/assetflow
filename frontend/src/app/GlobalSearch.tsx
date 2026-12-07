@@ -31,7 +31,7 @@ function SearchResults({ title, term, path, run, close }: {
   const query = useQuery({ queryKey: ['search', path, term], queryFn: run });
   return <section className="space-y-1"><h3 className="text-sm font-semibold">{title}</h3>
     <QueryContent query={query}>{rows => rows.length ? <ul>
-      {rows.map(row => <li key={row.id}><Link to={`${path}/${row.id}`} onClick={close} className="block rounded-md px-2 py-1.5 text-sm text-primary hover:bg-muted">{row.name}</Link></li>)}
+      {rows.map(row => <li key={row.id}><Link to={`${path}/${row.id}`} onClick={close} className="flex min-h-11 items-center rounded-md px-2 py-1.5 text-sm text-primary hover:bg-muted [overflow-wrap:anywhere] sm:min-h-8">{row.name}</Link></li>)}
     </ul> : <p className="text-sm text-muted-foreground">No matches</p>}</QueryContent>
   </section>;
 }

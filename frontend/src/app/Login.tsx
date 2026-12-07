@@ -40,12 +40,12 @@ export default function Login() {
     }
   });
 
-  return <main className="grid min-h-screen place-items-center bg-background px-5 py-12">
-    <div className="w-full max-w-sm">
+  return <main className="grid min-h-screen place-items-center bg-background px-3 py-6 supports-[height:100dvh]:min-h-dvh sm:px-5 sm:py-12">
+    <div className="w-full min-w-0 max-w-sm">
       <div className="mb-6 flex items-center justify-center gap-2 text-xl font-semibold tracking-tight">
         <span className="rounded-lg bg-primary p-2 text-primary-foreground"><Boxes size={22} /></span>AssetFlow
       </div>
-      <Card className="p-6 sm:p-8">
+      <Card className="p-5 sm:p-8">
         <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
         <form className="mt-6 space-y-4" noValidate onSubmit={submit}>
           <div className="space-y-1.5"><label className="text-sm font-medium" htmlFor="login-name">Username or email</label>
@@ -58,7 +58,7 @@ export default function Login() {
               aria-describedby={errors.password ? 'password-error' : undefined} {...register('password')} />
             <FieldError id="password-error" message={errors.password?.message} />
           </div>
-          {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
+          {error && <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive [overflow-wrap:anywhere]">{error}</p>}
           <Button className="w-full" disabled={isSubmitting} type="submit"><LogIn size={16} />{isSubmitting ? 'Signing in…' : 'Sign in'}</Button>
         </form>
       </Card>

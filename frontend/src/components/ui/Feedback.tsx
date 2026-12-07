@@ -94,7 +94,7 @@ export function ErrorState({
     <div role="alert" className="flex flex-col items-center justify-center rounded-xl border border-destructive/30 bg-destructive/5 px-6 py-10 text-center">
       <AlertTriangle className="mb-2 h-6 w-6 text-destructive" />
       <h4 className="text-sm font-semibold text-foreground">Unable to load data</h4>
-      <p className="mt-1 max-w-md text-xs text-muted-foreground">{message}</p>
+      <p className="mt-1 max-w-md text-xs text-muted-foreground [overflow-wrap:anywhere]">{message}</p>
       {onRetry && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onRetry}>
           Try again
@@ -118,12 +118,12 @@ export function Pagination({
   if (totalElements === 0) return null;
 
   return (
-    <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-3 text-xs text-muted-foreground sm:px-4">
       <span>
         Page <strong className="text-foreground">{page + 1}</strong> of{' '}
         <strong className="text-foreground">{Math.max(1, totalPages)}</strong> ({totalElements} records)
       </span>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <Button
           variant="outline"
           size="sm"

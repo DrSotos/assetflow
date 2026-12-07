@@ -25,14 +25,14 @@ export function Audit() {
     <PageHeader title="Audit log" description="Review recorded changes and system activity." />
     <Records query={query} columns={columns} onPageChange={state.setPage} toolbar={<>
       <SearchBox value={state.search} onSearch={state.onSearch} label="Search audit log" />
-      <form className="flex flex-wrap gap-2" onSubmit={event => {
+      <form className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto" onSubmit={event => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         setFilters({ actionType: read(data, 'actionType').toUpperCase(), entityType: read(data, 'entityType').toUpperCase() });
         state.setPage(0);
       }}>
-        <Input name="actionType" aria-label="Action type" placeholder="Action type" className="w-36" />
-        <Input name="entityType" aria-label="Entity type" placeholder="Entity type" className="w-36" />
+        <Input name="actionType" aria-label="Action type" placeholder="Action type" className="flex-1 basis-28 sm:w-36 sm:flex-none" />
+        <Input name="entityType" aria-label="Entity type" placeholder="Entity type" className="flex-1 basis-28 sm:w-36 sm:flex-none" />
         <Button type="submit" variant="outline">Apply filters</Button>
       </form>
     </>} />
@@ -43,7 +43,7 @@ export function Audit() {
       ]} />
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{([['Before', selected.oldValues], ['After', selected.newValues]] as const).map(([label, values]) =>
         <div key={label} className="min-w-0"><h3 className="mb-1 text-sm font-medium">{label}</h3>
-          <pre className="overflow-auto rounded-md bg-muted p-3 text-xs">{values ? JSON.stringify(values, null, 2) : '—'}</pre>
+          <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-xs [overflow-wrap:anywhere]">{values ? JSON.stringify(values, null, 2) : '—'}</pre>
         </div>)}</div>
     </Modal>}
   </>;

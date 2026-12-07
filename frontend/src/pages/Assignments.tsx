@@ -63,7 +63,7 @@ export function Assignments({ history = false }: { history?: boolean }) {
   const writable = hasPermission('ASSIGNMENT_WRITE');
   const query = useQuery({ queryKey: ['assignments', mode, page], queryFn: () => assignmentService[lists[mode]](page) });
   const columns = [...assignmentColumns];
-  if (writable && mode !== 'history') columns.push({ label: 'Actions', render: row => row.status === 'ACTIVE' && <div className="flex gap-2">
+  if (writable && mode !== 'history') columns.push({ label: 'Actions', render: row => row.status === 'ACTIVE' && <div className="flex flex-wrap gap-2">
     <Button size="sm" variant="outline" onClick={() => setEditor(assignmentEditor('return', row))}>Return</Button>
     <Button size="sm" variant="outline" onClick={() => setEditor(assignmentEditor('transfer', row))}>Transfer</Button>
   </div> });

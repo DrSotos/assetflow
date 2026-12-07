@@ -80,7 +80,7 @@ function Lookup({ id, name, label, load, scope, initial, required, exclude, wait
       {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
     </Select>
     {!waitingForSearch && query.isError && <p role="alert" className="text-sm text-destructive">{extractErrorMessage(query.error)} <Button type="button" size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></p>}
-    {!loading && !blocked && !!query.data && query.data.totalPages > 1 && <div className="flex items-center gap-2 text-xs text-muted-foreground">
+    {!loading && !blocked && !!query.data && query.data.totalPages > 1 && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
       <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => setCriteria({ search: appliedSearch, page: page - 1 })}>Previous options</Button>
       <span>{page + 1} / {query.data.totalPages}</span>
       <Button type="button" size="sm" variant="outline" disabled={query.data.last} onClick={() => setCriteria({ search: appliedSearch, page: page + 1 })}>Next options</Button>

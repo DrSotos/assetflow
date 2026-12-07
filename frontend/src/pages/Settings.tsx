@@ -80,7 +80,7 @@ function UserSettings() {
     { label: 'Username', render: row => row.username }, { label: 'Email', render: row => row.email },
     { label: 'Roles', render: row => options(row.roles).map(item => item.label).join(', ') },
     { label: 'Status', render: row => <StatusBadge value={row.locked ? 'LOCKED' : row.enabled ? 'ACTIVE' : 'INACTIVE'} /> },
-    { label: 'Actions', render: row => <div className="flex gap-2">
+    { label: 'Actions', render: row => <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={!roles.data} onClick={() => setEditor(userEditor(roles.data ?? [], row))}>Edit</Button>
       <Button size="sm" variant="outline" onClick={() => setEditor({
         title: `Reset password for ${row.username}`, label: 'Reset password', fields: [
