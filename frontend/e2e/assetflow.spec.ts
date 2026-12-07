@@ -45,28 +45,39 @@ test('two tabs share one successful refresh and sign-out returns to sign-in', as
   await secondTab.goto('/dashboard');
   await expect(secondTab.getByText('Total assets', { exact: true })).toBeVisible();
 
-  const unauthorizedProfiles = [page, secondTab].map(tab => tab.waitForResponse(response =>
-    response.url().endsWith('/api/v1/auth/me') && response.status() === 401));
   let refreshRequests = 0;
+  const unauthorizedRequests: string[] = [];
   for (const tab of [page, secondTab]) {
-    await tab.route('**/api/v1/auth/refresh', async route => {
+    tab.on('response', response => {
+      if (response.status() === 401) unauthorizedRequests.push(response.url());
+    });
+    await tab.route('**/api/v1/auth/refresh', route => {
       refreshRequests++;
-      await Promise.all(unauthorizedProfiles);
-      await route.continue();
+      return route.continue();
     });
   }
 
   const previousRefreshToken = await page.evaluate(() => {
-    localStorage.setItem('assetflow_access_token', 'expired-test-session');
+    const expiredPayload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }));
+    localStorage.setItem('assetflow_access_token', `header.${expiredPayload}.signature`);
     return localStorage.getItem('assetflow_refresh_token');
   });
   await Promise.all([page.reload(), secondTab.reload()]);
   await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
   await expect(secondTab.getByText('Total assets', { exact: true })).toBeVisible();
   expect(refreshRequests).toBe(1);
+  expect(unauthorizedRequests).toEqual([]);
   const rotatedRefreshToken = await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'));
   expect(rotatedRefreshToken).toBeTruthy();
   expect(rotatedRefreshToken).not.toBe(previousRefreshToken);
+
+  await page.evaluate(() => localStorage.setItem('assetflow_access_token', 'invalid-test-session'));
+  const rejectedProfile = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/auth/me') && response.status() === 401);
+  await page.reload();
+  await rejectedProfile;
+  await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+  expect(refreshRequests).toBe(2);
   await secondTab.close();
 
   await button(page, 'Sign out').click();

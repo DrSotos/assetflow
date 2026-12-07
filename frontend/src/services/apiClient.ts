@@ -3,6 +3,7 @@ import type { ApiErrorResponse, AuthResponse } from '@/types/api';
 
 const ACCESS_TOKEN_KEY = 'assetflow_access_token';
 const REFRESH_TOKEN_KEY = 'assetflow_refresh_token';
+const REFRESH_LEAD_MS = 30_000;
 let sessionGeneration = 0;
 type SessionRequest = InternalAxiosRequestConfig & { sessionGeneration?: number; _retry?: boolean };
 
@@ -36,11 +37,56 @@ export function setOnUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorizedCallback = handler;
 }
 
-apiClient.interceptors.request.use((config: SessionRequest) => {
+function isPublicAuthRequest(url?: string) {
+  return url === '/auth/login' || url === '/auth/refresh';
+}
+
+function isAccessTokenExpiring(token: string) {
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now() + REFRESH_LEAD_MS;
+  } catch {
+    return false;
+  }
+}
+
+function getRefreshedAccessToken(generation: number, previousAccessToken: string | null) {
+  if (refreshInFlight?.generation === generation) return refreshInFlight.promise;
+
+  const promise = refreshAccessToken(generation, previousAccessToken).finally(() => {
+    if (refreshInFlight?.promise === promise) refreshInFlight = undefined;
+  });
+  refreshInFlight = { generation, promise };
+  return promise;
+}
+
+function clearUnauthorizedSession() {
+  if (onUnauthorizedCallback) onUnauthorizedCallback();
+  else tokenStorage.clear();
+}
+
+apiClient.interceptors.request.use(async (config: SessionRequest) => {
   config.sessionGeneration ??= sessionGeneration;
-  const token = tokenStorage.getAccessToken();
+  if (isPublicAuthRequest(config.url)) return config;
+  if (config.sessionGeneration !== sessionGeneration) throw new axios.CanceledError('Session changed');
+
+  let token = tokenStorage.getAccessToken();
+  if (!config.headers.Authorization && token && isAccessTokenExpiring(token)) {
+    token = await getRefreshedAccessToken(config.sessionGeneration, token);
+    if (config.sessionGeneration !== sessionGeneration) {
+      throw new axios.CanceledError('Session changed');
+    }
+    if (!token) {
+      clearUnauthorizedSession();
+      throw new axios.CanceledError('Session expired');
+    }
+  }
+
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (config.url === '/auth/logout' && token) {
+    config.data = { refreshToken: tokenStorage.getRefreshToken() };
   }
   return config;
 });
@@ -50,35 +96,24 @@ apiClient.interceptors.response.use(
   async (error: AxiosError<ApiErrorResponse>) => {
     const originalRequest = error.config as SessionRequest | undefined;
 
-    const isAuthEndpoint =
-      originalRequest?.url?.includes('/auth/login') ||
-      originalRequest?.url?.includes('/auth/refresh');
-
-    if (error.response?.status === 401 && originalRequest?.sessionGeneration === sessionGeneration && !isAuthEndpoint) {
+    if (error.response?.status === 401 && originalRequest?.sessionGeneration === sessionGeneration &&
+        !isPublicAuthRequest(originalRequest.url)) {
       if (originalRequest._retry) {
-        onUnauthorizedCallback?.();
+        clearUnauthorizedSession();
         throw error;
       }
       originalRequest._retry = true;
       const currentToken = tokenStorage.getAccessToken();
       const alreadyRefreshed = currentToken && originalRequest.headers.Authorization !== `Bearer ${currentToken}`;
-      if (!alreadyRefreshed && refreshInFlight?.generation !== sessionGeneration) {
-        const generation = sessionGeneration;
-        refreshInFlight = { generation, promise: refreshAccessToken(generation, currentToken).finally(() => {
-          if (refreshInFlight?.generation === generation) refreshInFlight = undefined;
-        }) };
-      }
-      const newAccessToken = alreadyRefreshed ? currentToken : await refreshInFlight?.promise;
+      const newAccessToken = alreadyRefreshed
+        ? currentToken
+        : await getRefreshedAccessToken(originalRequest.sessionGeneration, currentToken);
       if (originalRequest.sessionGeneration !== sessionGeneration) throw error;
       if (newAccessToken) {
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        if (originalRequest.url === '/auth/logout') {
-          originalRequest.data = { refreshToken: tokenStorage.getRefreshToken() };
-        }
         return apiClient(originalRequest);
       }
-      if (onUnauthorizedCallback) onUnauthorizedCallback();
-      else tokenStorage.clear();
+      clearUnauthorizedSession();
     }
 
     return Promise.reject(error);
@@ -99,7 +134,8 @@ async function refreshAccessToken(generation: number, previousAccessToken: strin
       if (generation !== sessionGeneration || tokenStorage.getRefreshToken() !== refreshToken) return null;
       tokenStorage.setTokens(data.accessToken, data.refreshToken);
       return data.accessToken;
-    } catch {
+    } catch (error) {
+      if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
       return null;
     }
   }
