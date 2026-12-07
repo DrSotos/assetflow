@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { assetService, departmentService, employeeService, locationService, userService } from '@/services/domainServices';
 import { extractErrorMessage } from '@/services/apiClient';
@@ -8,6 +8,7 @@ import { Button } from './ui/Button';
 import { Input, Select } from './ui/FormControls';
 
 type LookupPage = (search: string, page: number) => Promise<PageResponse<{ id: string; label: string }>>;
+const SEARCH_DELAY_MS = 250;
 
 export async function allOptions(load: LookupPage): Promise<Option[]> {
   const first = await load('', 0);
@@ -26,23 +27,36 @@ function Lookup({ id, name, label, load, scope, initial, required, exclude }: {
 }) {
   const [picked, setPicked] = useState(initial);
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(0);
-  const query = useQuery({ queryKey: ['lookup', scope, page, search], queryFn: () => load(search, page) });
-  const items = (query.data?.content ?? []).filter(row => row.id !== exclude).map(row => ({ value: row.id, label: row.label }));
+  const [{ search: appliedSearch, page }, setCriteria] = useState({ search: '', page: 0 });
+  const searchTerm = search.trim();
+  const waitingForSearch = searchTerm !== appliedSearch;
+  useEffect(() => {
+    if (!waitingForSearch) return;
+    const timer = window.setTimeout(() => setCriteria({ search: searchTerm, page: 0 }), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm, waitingForSearch]);
+
+  const query = useQuery({ queryKey: ['lookup', scope, page, appliedSearch], queryFn: () => load(appliedSearch, page) });
+  const rows = waitingForSearch ? [] : query.data?.content ?? [];
+  const items = rows.filter(row => row.id !== exclude).map(row => ({ value: row.id, label: row.label }));
   if (picked && !items.some(item => item.value === picked.value)) items.unshift(picked);
   return <div className="space-y-2">
     <Input aria-label={`Search ${label.toLowerCase()} options`} placeholder={`Search ${label.toLowerCase()}`} value={search}
-      onChange={event => { setSearch(event.target.value); setPage(0); }} />
+      onChange={event => setSearch(event.target.value)} onKeyDown={event => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        if (waitingForSearch && !event.nativeEvent.isComposing) setCriteria({ search: searchTerm, page: 0 });
+      }} />
     <Select id={id} name={name} required={required} value={picked?.value ?? ''}
       onChange={event => setPicked(items.find(item => item.value === event.target.value))}>
-      <option value="">{query.isPending ? 'Loading…' : required ? 'Select an option' : 'None'}</option>
+      <option value="">{waitingForSearch || query.isPending ? 'Loading…' : required ? 'Select an option' : 'None'}</option>
       {items.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
     </Select>
-    {query.isError && <p role="alert" className="text-sm text-destructive">{extractErrorMessage(query.error)} <Button type="button" size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></p>}
-    {!!query.data && query.data.totalPages > 1 && <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous options</Button>
+    {!waitingForSearch && query.isError && <p role="alert" className="text-sm text-destructive">{extractErrorMessage(query.error)} <Button type="button" size="sm" variant="outline" onClick={() => query.refetch()}>Retry</Button></p>}
+    {!waitingForSearch && !!query.data && query.data.totalPages > 1 && <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <Button type="button" size="sm" variant="outline" disabled={page === 0} onClick={() => setCriteria({ search: appliedSearch, page: page - 1 })}>Previous options</Button>
       <span>{page + 1} / {query.data.totalPages}</span>
-      <Button type="button" size="sm" variant="outline" disabled={query.data.last} onClick={() => setPage(page + 1)}>Next options</Button>
+      <Button type="button" size="sm" variant="outline" disabled={query.data.last} onClick={() => setCriteria({ search: appliedSearch, page: page + 1 })}>Next options</Button>
     </div>}
   </div>;
 }

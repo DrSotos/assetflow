@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 const demoPassword = 'AssetFlowDev!2026';
 
@@ -190,7 +190,26 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await navigate(page, 'Assignments');
     await button(page, 'Assign equipment').click();
     await chooseMatchingOption(page, 'Available asset', new RegExp(assetTag));
+    const employeeSearch = dialog(page).getByLabel('Search employee options');
+    const searchTerm = `EMP-${id}`;
+    const lookupRequests: string[] = [];
+    const recordLookup = (request: Request) => {
+      const url = new URL(request.url());
+      const search = url.searchParams.get('search');
+      if (url.pathname.endsWith('/api/v1/employees') && search) lookupRequests.push(search);
+    };
+    page.on('request', recordLookup);
+    const lookup = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/api/v1/employees') && url.searchParams.get('search') === searchTerm;
+    });
+    await employeeSearch.pressSequentially(searchTerm, { delay: 25 });
+    expect((await lookup).ok()).toBe(true);
+    page.off('request', recordLookup);
+    expect(lookupRequests).toEqual([searchTerm]);
     await chooseMatchingOption(page, 'Employee', new RegExp(employee));
+    await employeeSearch.press('Enter');
+    await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toHaveCount(0);
     await dialog(page).getByRole('button', { name: 'Review assignment' }).click();
     await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toContainText(employee);
     await submitDialog(page, 'Assign equipment');
