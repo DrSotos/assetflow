@@ -144,6 +144,10 @@ export const assignmentService = {
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments', { params: { page, size } }).then((r) => r.data),
   listActive: (page = 0, size = 20) =>
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments/active', { params: { page, size } }).then((r) => r.data),
+  listOverdue: (page = 0, size = 20) =>
+    apiClient.get<PageResponse<AssignmentResponse>>('/assignments/overdue', { params: { page, size } }).then(r => r.data),
+  extend: (id: string, expectedReturnDate: string, reason: string) =>
+    apiClient.post<AssignmentResponse>(`/assignments/${id}/extend`, { expectedReturnDate, reason }).then(r => r.data),
   listHistory: (page = 0, size = 20) =>
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments/history', { params: { page, size } }).then((r) => r.data),
   assign: (payload: {

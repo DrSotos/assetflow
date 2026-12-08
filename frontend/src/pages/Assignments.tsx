@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { assetLookup, employeeLookup, lookupField } from '@/components/Lookup';
 import { AddButton, EditorDialog, Filter, PageHeader, Records, optional, options, read, type Editor, type Field } from '@/components/Records';
 import { Button } from '@/components/ui/Button';
+import { formatDate } from '@/lib/utils';
 import { assetConditions } from '@/lib/domain';
 import { assignmentService } from '@/services/domainServices';
 import type { AssetCondition, AssignmentResponse } from '@/types/api';
 import { assignmentColumns } from './Assets';
 
-const lists = { active: 'listActive', history: 'listHistory', all: 'listAll' } as const;
+const lists = { active: 'listActive', overdue: 'listOverdue', history: 'listHistory', all: 'listAll' } as const;
 type List = keyof typeof lists;
 
 export function assignmentEditor(action: 'assign' | 'return' | 'transfer',
@@ -58,15 +59,27 @@ export function assignmentEditor(action: 'assign' | 'return' | 'transfer',
 
 export function Assignments({ history = false }: { history?: boolean }) {
   const { hasPermission } = useAuth();
-  const [mode, setMode] = useState<List>(history ? 'history' : 'active');
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view');
+  const mode: List = history ? 'history' : view === 'overdue' || view === 'history' || view === 'all' ? view : 'active';
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor>();
   const writable = hasPermission('EQUIPMENT_ASSIGN');
-  const query = useQuery({ queryKey: ['assignments', mode, page], queryFn: () => assignmentService[lists[mode]](page) });
+  const query = useQuery({ queryKey: ['assignments', mode, page], queryFn: () => assignmentService[lists[mode]](page),
+    refetchInterval: mode === 'overdue' ? 30_000 : false });
   const columns = [...assignmentColumns];
   if (writable && mode !== 'history') columns.push({ label: 'Actions', render: row => row.status === 'ACTIVE' && <div className="flex flex-wrap gap-2">
     <Button size="sm" variant="outline" onClick={() => setEditor(assignmentEditor('return', row))}>Return</Button>
     <Button size="sm" variant="outline" onClick={() => setEditor(assignmentEditor('transfer', row))}>Transfer</Button>
+    {row.expectedReturnDate && <Button size="sm" variant="outline" onClick={() => setEditor({
+      title: 'Extend return date', label: 'Save new return date',
+      message: `Current return date: ${formatDate(row.expectedReturnDate)}`,
+      fields: [
+        { name: 'expectedReturnDate', label: 'New return date', type: 'date', required: true },
+        { name: 'reason', label: 'Reason for extension', type: 'textarea', required: true, maxLength: 2000 },
+      ],
+      submit: data => assignmentService.extend(row.id, read(data, 'expectedReturnDate'), read(data, 'reason')),
+    })}>Extend due date</Button>}
   </div> });
   return <>
     <PageHeader title={history ? 'Assignment history' : 'Assignments'} description={history ? 'Review returned and transferred equipment.' : 'Issue, return and transfer equipment.'}
@@ -78,9 +91,9 @@ export function Assignments({ history = false }: { history?: boolean }) {
       </>} />
     <Records query={query} columns={columns} onPageChange={setPage} toolbar={!history &&
       <Filter label="Assignment view" value={mode} all={false} items={[
-        { value: 'active', label: 'Active assignments' }, { value: 'history', label: 'History' }, { value: 'all', label: 'All assignments' },
-      ]} onChange={value => { setMode(value as List); setPage(0); }} />
+        { value: 'active', label: 'Active assignments' }, { value: 'overdue', label: 'Overdue' }, { value: 'history', label: 'History' }, { value: 'all', label: 'All assignments' },
+      ]} onChange={value => { setParams(value === 'active' ? {} : { view: value }); setPage(0); }} />
     } />
-    {editor && <EditorDialog editor={editor} close={() => setEditor(undefined)} />}
+    {editor && <EditorDialog editor={editor} close={() => setEditor(undefined)} onSaved={() => setPage(0)} />}
   </>;
 }

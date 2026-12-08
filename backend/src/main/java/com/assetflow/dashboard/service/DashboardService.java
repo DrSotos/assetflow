@@ -9,6 +9,7 @@ import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.dto.AuditLogResponse;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.config.AppProperties;
+import com.assetflow.config.BusinessDate;
 import com.assetflow.dashboard.dto.DashboardDtos.AssetStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.AssignmentStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.CategoryMaintenanceSummary;
@@ -55,6 +56,7 @@ public class DashboardService {
     private final MaintenanceMapper maintenanceMapper;
     private final LicenseMapper licenseMapper;
     private final AppProperties appProperties;
+    private final BusinessDate businessDate;
 
     @Transactional(readOnly = true)
     public DashboardOverviewResponse getOverview(UserPrincipal currentUser) {
@@ -110,6 +112,7 @@ public class DashboardService {
                 expiringLicensesCount,
                 expiringWarrantiesCount,
                 pendingMaintenance,
+                assignmentRepository.countByStatusAndExpectedReturnDateBefore(AssignmentStatus.ACTIVE, businessDate.today()),
                 recentAssignments,
                 recentMaintenance,
                 upcomingLicenses,

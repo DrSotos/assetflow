@@ -34,6 +34,23 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
     @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "assignedByUser", "returnedByUser"})
     Page<AssetAssignment> findByEmployeeIdOrderByCreatedAtDesc(UUID employeeId, Pageable pageable);
 
+    @Query("SELECT a.asset.id FROM AssetAssignment a WHERE a.id = :id")
+    Optional<UUID> findAssetIdById(UUID id);
+
+    @EntityGraph(attributePaths = {"asset", "asset.category", "employee", "employee.department", "assignedByUser", "returnedByUser"})
+    Page<AssetAssignment> findByStatusAndExpectedReturnDateBeforeOrderByExpectedReturnDateAscIdAsc(
+            AssignmentStatus status, LocalDate today, Pageable pageable);
+
+    long countByStatusAndExpectedReturnDateBefore(AssignmentStatus status, LocalDate today);
+
+    @Query("""
+            SELECT a.id FROM AssetAssignment a
+            WHERE a.status = com.assetflow.assignment.entity.AssignmentStatus.ACTIVE
+              AND a.expectedReturnDate < :today
+              AND (a.overdueReminderFor IS NULL OR a.overdueReminderFor <> a.expectedReturnDate)
+            """)
+    List<UUID> findOverdueWithoutReminder(LocalDate today);
+
     Optional<AssetAssignment> findByAssetIdAndStatus(UUID assetId, AssignmentStatus status);
 
     boolean existsByAssetIdAndStatus(UUID assetId, AssignmentStatus status);

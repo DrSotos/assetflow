@@ -34,6 +34,7 @@ public final class DashboardDtos {
             long licensesNearingExpiration,
             long warrantiesNearingExpiration,
             long pendingMaintenanceRequests,
+            long overdueAssignments,
             List<AssignmentResponse> recentAssignments,
             List<MaintenanceResponse> recentMaintenanceActivities,
             List<SoftwareLicenseResponse> upcomingLicenseExpirations,

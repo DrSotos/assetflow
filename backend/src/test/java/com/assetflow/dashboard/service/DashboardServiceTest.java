@@ -79,7 +79,7 @@ class DashboardServiceTest {
                 assetRepository, employeeRepository, assignmentRepository,
                 maintenanceRepository, licenseRepository, auditLogService,
                 new AssetMapper(props), new AssignmentMapper(), new MaintenanceMapper(),
-                new LicenseMapper(encryptionService, props), props
+                new LicenseMapper(encryptionService, props), props, new com.assetflow.config.BusinessDate("UTC")
         );
 
         Permission auditRead = new Permission();

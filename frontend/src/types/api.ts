@@ -22,6 +22,9 @@ export type LicenseAssignmentStatus = 'ACTIVE' | 'REVOKED';
 export type NotificationType =
   | 'ASSET_ASSIGNED'
   | 'ASSET_RETURNED'
+  | 'ASSIGNMENT_OVERDUE'
+  | 'IT_REQUEST_SUBMITTED'
+  | 'IT_REQUEST_UPDATED'
   | 'MAINTENANCE_REQUESTED'
   | 'MAINTENANCE_COMPLETED'
   | 'WARRANTY_EXPIRING'
@@ -308,6 +311,7 @@ export interface DashboardOverviewResponse {
   licensesNearingExpiration: number;
   warrantiesNearingExpiration: number;
   pendingMaintenanceRequests: number;
+  overdueAssignments: number;
   recentAssignments: AssignmentResponse[];
   recentMaintenanceActivities: MaintenanceResponse[];
   upcomingLicenseExpirations: SoftwareLicenseResponse[];

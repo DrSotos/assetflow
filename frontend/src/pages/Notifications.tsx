@@ -13,7 +13,7 @@ export function Notifications() {
   const [page, setPage] = useState(0);
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const query = useQuery({ queryKey: ['notifications', page], queryFn: () => notificationService.list(page) });
+  const query = useQuery({ queryKey: ['notifications', page], queryFn: () => notificationService.list(page), refetchInterval: 30_000 });
   const unread = useQuery({ queryKey: ['notifications', 'unread'], queryFn: notificationService.unreadCount });
   const mark = useMutation({
     mutationFn: async (id?: string) => {

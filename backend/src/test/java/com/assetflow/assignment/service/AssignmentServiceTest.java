@@ -74,7 +74,7 @@ class AssignmentServiceTest {
     @BeforeEach
     void setUp() {
         assignmentService = new AssignmentService(
-                org.mockito.Mockito.mock(DepartureAccess.class),
+                org.mockito.Mockito.mock(DepartureAccess.class), new com.assetflow.config.BusinessDate("UTC"),
                 assignmentRepository, assetRepository, employeeRepository,
                 maintenanceRepository, userRepository, new AssignmentMapper(),
                 auditLogService, notificationService
@@ -152,6 +152,7 @@ class AssignmentServiceTest {
         active.setAssignmentDate(LocalDate.now().minusDays(10));
         active.setStatus(AssignmentStatus.ACTIVE);
 
+        when(assignmentRepository.findAssetIdById(active.getId())).thenReturn(Optional.of(asset.getId()));
         when(assignmentRepository.findWithDetailsById(active.getId())).thenReturn(Optional.of(active));
         when(assetRepository.findByIdForUpdate(asset.getId())).thenReturn(Optional.of(asset));
         when(userRepository.getReferenceById(actorUser.getId())).thenReturn(actorUser);
@@ -180,6 +181,7 @@ class AssignmentServiceTest {
         active.setAssignmentDate(LocalDate.now().minusDays(5));
         active.setStatus(AssignmentStatus.ACTIVE);
 
+        when(assignmentRepository.findAssetIdById(active.getId())).thenReturn(Optional.of(asset.getId()));
         when(assignmentRepository.findWithDetailsById(active.getId())).thenReturn(Optional.of(active));
         when(assetRepository.findByIdForUpdate(asset.getId())).thenReturn(Optional.of(asset));
         when(maintenanceRepository.existsByAssetIdAndStatusIn(any(), any())).thenReturn(false);

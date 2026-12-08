@@ -48,6 +48,9 @@ public class AssetAssignment extends BaseAuditableEntity {
     @Column(name = "expected_return_date")
     private LocalDate expectedReturnDate;
 
+    @Column(name = "overdue_reminder_for")
+    private LocalDate overdueReminderFor;
+
     @Column(name = "actual_return_date")
     private LocalDate actualReturnDate;
 

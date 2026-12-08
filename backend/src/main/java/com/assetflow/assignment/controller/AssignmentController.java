@@ -2,6 +2,7 @@ package com.assetflow.assignment.controller;
 
 import com.assetflow.assignment.dto.AssignmentResponse;
 import com.assetflow.assignment.dto.CreateAssignmentRequest;
+import com.assetflow.assignment.dto.ExtendAssignmentRequest;
 import com.assetflow.assignment.dto.ReturnAssignmentRequest;
 import com.assetflow.assignment.dto.TransferAssignmentRequest;
 import com.assetflow.assignment.service.AssignmentService;
@@ -53,6 +54,19 @@ public class AssignmentController {
             @PageableDefault(size = 20) Pageable pageable
     ) {
         return ResponseEntity.ok(assignmentService.findActive(pageable));
+    }
+
+    @GetMapping("/overdue")
+    @PreAuthorize("hasAuthority('ASSIGNMENT_READ')")
+    public PageResponse<AssignmentResponse> listOverdue(@PageableDefault(size = 20) Pageable pageable) {
+        return assignmentService.findOverdue(pageable);
+    }
+
+    @PostMapping("/{id}/extend")
+    @PreAuthorize("hasAuthority('EQUIPMENT_ASSIGN')")
+    public AssignmentResponse extend(@PathVariable UUID id, @Valid @RequestBody ExtendAssignmentRequest request,
+            @AuthenticationPrincipal UserPrincipal actor, HttpServletRequest http) {
+        return assignmentService.extend(id, request, actor, SecurityContextHelper.extractClientIp(http));
     }
 
     @GetMapping("/history")

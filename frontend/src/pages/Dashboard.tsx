@@ -14,7 +14,7 @@ const AssignmentTrend = lazy(() => import('@/components/AssignmentTrend'));
 
 export function Dashboard() {
   const { hasPermission, user } = useAuth();
-  const overview = useQuery({ queryKey: ['dashboard', 'overview'], queryFn: dashboardService.getOverview });
+  const overview = useQuery({ queryKey: ['dashboard', 'overview'], queryFn: dashboardService.getOverview, refetchInterval: 30_000 });
   const assets = useQuery({ queryKey: ['dashboard', 'assets'], queryFn: dashboardService.getAssetStats });
   const assignments = useQuery({ queryKey: ['dashboard', 'assignments'], queryFn: dashboardService.getAssignmentStats });
   return <div className="space-y-6">
@@ -24,6 +24,9 @@ export function Dashboard() {
       { label: 'Available assets', value: data.availableAssets, icon: <PackageCheck size={17} /> },
       { label: 'Assigned assets', value: data.assignedAssets, icon: <ClipboardList size={17} /> },
       { label: 'Assets under repair', value: data.inRepairAssets, icon: <Wrench size={17} />, detail: `${data.pendingMaintenanceRequests} pending requests` },
+      { label: 'Overdue returns', value: hasPermission('ASSIGNMENT_READ')
+        ? <Link className="text-primary hover:underline" to="/assignments?view=overdue" aria-label={`View ${data.overdueAssignments} overdue returns`}>{data.overdueAssignments}</Link>
+        : data.overdueAssignments, icon: <CalendarClock size={17} /> },
       { label: 'Retired assets', value: data.retiredAssets, icon: <Archive size={17} /> },
       { label: 'Employees', value: data.totalEmployees, icon: <Users size={17} /> },
       { label: 'Active licenses', value: data.activeSoftwareLicenses, icon: <KeyRound size={17} />, detail: `${data.licensesNearingExpiration} expiring soon` },
