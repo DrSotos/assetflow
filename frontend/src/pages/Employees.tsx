@@ -13,6 +13,7 @@ import { employeeService, type EmployeePayload } from '@/services/domainServices
 import type { AssignmentResponse, EmployeeResponse, EmploymentStatus, LicenseAssignmentResponse } from '@/types/api';
 import { assignmentColumns } from './Assets';
 import { OffboardingProfile, useOffboarding } from './Offboarding';
+import { ReportProblemButton } from './Requests';
 
 const employeeColumns: Column<EmployeeResponse>[] = [
   { label: 'Employee', render: row => <><Link className="font-medium text-primary hover:underline" to={`/employees/${row.id}`}>{row.fullName}</Link><div className="text-xs text-muted-foreground">{row.employeeCode}</div></> },
@@ -119,9 +120,12 @@ function EmployeeProfile({ id, self }: { id: string; self: boolean }) {
     {showOffboarding && <QueryContent query={offboarding}>{checklist =>
       <OffboardingProfile checklist={checklist} mayStart={row.employmentStatus !== 'INACTIVE'} />
     }</QueryContent>}
-    <Section title="Assigned equipment"><QueryContent query={assets}>{items => <SmallList items={items.map(asset => ({
+    <Section title="Assigned equipment"><QueryContent query={assets}>{items => <>
+      {self && auth.hasPermission('REQUEST_SUBMIT') && <ReportProblemButton assets={items} />}
+      <SmallList items={items.map(asset => ({
       id: asset.id, title: <Link className="text-primary hover:underline" to={`/assets/${asset.id}`}>{asset.assetTag} · {asset.name}</Link>, detail: <StatusBadge value={asset.status} />,
-    }))} />}</QueryContent></Section>
+    }))} />
+    </>}</QueryContent></Section>
     {canReadAssignments && <Section title="Assignment history"><Records query={assignments} columns={assignmentColumns.filter(column => column.label !== 'Employee').map(column =>
       self && column.label === 'Asset' ? { ...column, render: (record: AssignmentResponse) => `${record.assetTag} · ${record.assetName}` } : column)} onPageChange={setAssignmentPage} /></Section>}
     {canReadLicenses && <Section title="Software licenses"><Records query={licenses} columns={licenseColumns} onPageChange={setLicensePage} /></Section>}

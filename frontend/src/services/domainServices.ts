@@ -377,3 +377,31 @@ export const offboardingService = {
   start: (id: string, departureDate: string) => apiClient.post(`/employees/${id}/offboarding`, { departureDate }),
   cancel: (id: string, departureId: string) => apiClient.post(`/employees/${id}/offboarding/${departureId}/cancel`),
 };
+
+export type ItRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+
+export type ItRequest = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  kind: 'PROBLEM';
+  status: ItRequestStatus;
+  title: string;
+  description: string;
+  assetId?: string;
+  assetTag?: string;
+  maintenanceId?: string;
+  maintenanceStatus?: MaintenanceStatus;
+  decisionReason?: string;
+  createdAt: string;
+};
+
+export const requestService = {
+  list: (page: number, status: ItRequestStatus | '') =>
+    apiClient.get<PageResponse<ItRequest>>('/requests', { params: cleanParams({ page, status }) }).then(r => r.data),
+  get: (id: string) => apiClient.get<ItRequest>(`/requests/${id}`).then(r => r.data),
+  report: (payload: { assetId: string; title: string; description: string }) =>
+    apiClient.post<ItRequest>('/requests/problems', payload).then(r => r.data),
+  decide: (id: string, accepted: boolean, reason?: string | null) =>
+    apiClient.post<ItRequest>(`/requests/${id}/decision`, { accepted, reason }).then(r => r.data),
+};

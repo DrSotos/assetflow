@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/app/ToastContext';
@@ -23,7 +24,8 @@ export function Notifications() {
     onError: error => toast({ title: 'Unable to update notifications', description: extractErrorMessage(error), variant: 'error' }),
   });
   const columns: Column<NotificationResponse>[] = [
-    { label: 'Notification', render: row => <><p className={row.read ? '' : 'font-semibold'}>{row.title}</p><p className="text-muted-foreground">{row.message}</p></> },
+    { label: 'Notification', render: row => <><p className={row.read ? '' : 'font-semibold'}>{row.relatedEntityType === 'IT_REQUEST' && row.relatedEntityId
+      ? <Link className="text-primary hover:underline" to={`/requests/${row.relatedEntityId}`}>{row.title}</Link> : row.title}</p><p className="text-muted-foreground">{row.message}</p></> },
     { label: 'Received', render: row => formatDateTime(row.createdAt) },
     { label: 'Status', render: row => row.read ? 'Read' : <Button size="sm" variant="outline" disabled={mark.isPending} onClick={() => mark.mutate(row.id)}>Mark as read</Button> },
   ];

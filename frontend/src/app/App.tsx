@@ -17,6 +17,7 @@ import { Maintenance, MaintenanceDetail } from '@/pages/Maintenance';
 import { OffboardingQueue } from '@/pages/Offboarding';
 import { Notifications } from '@/pages/Notifications';
 import { Departments, Locations } from '@/pages/Organization';
+import { RequestDetail, Requests } from '@/pages/Requests';
 import { Reports } from '@/pages/Reports';
 import { Settings } from '@/pages/Settings';
 import { assetService } from '@/services/domainServices';
@@ -34,6 +35,8 @@ const protectedPages: { path: string; access?: PageAccess; element: ReactNode }[
   { path: '/my-equipment', access: { ownProfile: true }, element: <EmployeeDetail self /> },
   { path: '/assignments', access: { permission: 'ASSIGNMENT_READ' }, element: <Assignments /> },
   { path: '/assignments/history', access: { permission: 'ASSIGNMENT_READ' }, element: <Assignments key="history" history /> },
+  { path: '/requests', access: { permission: 'REQUEST_READ' }, element: <Requests /> },
+  { path: '/requests/:id', access: { permission: 'REQUEST_READ' }, element: <RequestDetail /> },
   { path: '/offboarding', access: { permission: 'OFFBOARDING_QUEUE' }, element: <OffboardingQueue /> },
   { path: '/maintenance', access: { permission: 'MAINTENANCE_READ' }, element: <Maintenance /> },
   { path: '/maintenance/:id', access: { permission: 'MAINTENANCE_READ' }, element: <MaintenanceDetail /> },
