@@ -40,15 +40,24 @@ export const dashboardPage: PageLoader = async workspace => {
         ? link(String(data.overdueAssignments), '/assignments?view=overdue', undefined, `View ${data.overdueAssignments} overdue returns`)
         : data.overdueAssignments, icon: 'history' },
       { label: 'Retired assets', value: data.retiredAssets, icon: 'boxes' },
-      ...(session.has('EMPLOYEE_READ') && data.totalEmployees != null ? [
-        { label: 'Total employees', value: link(String(data.totalEmployees), '/employees', undefined, `View ${data.totalEmployees} total employees`), icon: 'users' },
+      ...(session.has('EMPLOYEE_READ') && data.currentWorkforce != null ? [
+        { label: 'Current workforce', value: link(String(data.currentWorkforce), '/employees?workforce=CURRENT', undefined,
+          `View ${data.currentWorkforce} current employees`), icon: 'users' },
       ] : []),
       ...(session.has('EMPLOYEE_READ') && data.activeEmployees != null ? [
-        { label: 'Active employees', value: link(String(data.activeEmployees), '/employees?status=ACTIVE', undefined,
+        { label: 'Active employees', value: link(String(data.activeEmployees), '/employees?workforce=ACTIVE', undefined,
           `View ${data.activeEmployees} active employees`), icon: 'users' },
       ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.employeesOnLeave != null ? [
+        { label: 'On leave', value: link(String(data.employeesOnLeave), '/employees?workforce=ON_LEAVE', undefined,
+          `View ${data.employeesOnLeave} employees on leave`), icon: 'users' },
+      ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.inactiveEmployees != null ? [
+        { label: 'Inactive / History', value: link(String(data.inactiveEmployees), '/employees?workforce=INACTIVE', undefined,
+          `View ${data.inactiveEmployees} inactive employees`), icon: 'history' },
+      ] : []),
       ...(data.openOffboardings != null && (session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE')) ? [
-        { label: 'Offboarding in progress', value: link(String(data.openOffboardings), '/employees?openOffboarding=true', undefined,
+        { label: 'Offboarding in progress', value: link(String(data.openOffboardings), '/employees?workforce=ALL&openOffboarding=true', undefined,
           `View ${data.openOffboardings} open departures`), detail: 'Includes scheduled departures', icon: 'clipboard' },
       ] : []),
       { label: 'Active licenses', value: data.activeSoftwareLicenses, icon: 'key', detail: `${data.licensesNearingExpiration} expiring soon` },

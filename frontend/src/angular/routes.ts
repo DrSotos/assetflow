@@ -27,7 +27,7 @@ const workspaceRoutes: WorkspaceRoute[] = [
   { path: 'dashboard', permission: 'DASHBOARD_READ', load: dashboardPage, poll: 30_000 },
   { path: 'assets', permission: 'ASSET_READ', load: assetsPage },
   { path: 'assets/:id', permission: 'ASSET_READ', own: 'asset', load: assetPage },
-  { path: 'employees', permission: 'EMPLOYEE_READ', load: employeesPage },
+  { path: 'employees', permission: 'EMPLOYEE_READ', load: employeesPage, reloadOnQuery: true },
   { path: 'employees/:id', permission: 'EMPLOYEE_READ', own: 'profile', load: employeePage, poll: 30_000 },
   { path: 'my-equipment', own: 'profile', load: equipmentPage },
   { path: 'assignments', permission: 'ASSIGNMENT_READ', load: assignmentsPage },

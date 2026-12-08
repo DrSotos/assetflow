@@ -36,8 +36,25 @@ test('workforce dashboard follows an employee returning from leave in another ta
     expect((await listing.json()).totalElements).toBe(activeEmployees + 1);
     const overview = await page.request.get('/api/v1/dashboard/overview', { headers });
     expect((await overview.json()).activeEmployees).toBe(activeEmployees + 1);
-    console.log(`Workforce probe: persisted ACTIVE and both API totals=${activeEmployees + 1}; old rendered count present=${await before.isVisible()}`);
     await expect(page.getByRole('link', { name: `View ${activeEmployees + 1} active employees`, exact: true }))
-      .toBeVisible({ timeout: 35_000 });
+      .toBeVisible({ timeout: 8_000 });
+    const updated = await overview.json();
+    for (const [view, name, total] of [
+      ['CURRENT', 'current employees', updated.currentWorkforce],
+      ['ACTIVE', 'active employees', updated.activeEmployees],
+      ['ON_LEAVE', 'employees on leave', updated.employeesOnLeave],
+      ['INACTIVE', 'inactive employees', updated.inactiveEmployees],
+    ]) {
+      await page.goto('/dashboard');
+      await page.getByRole('link', { name: `View ${total} ${name}`, exact: true }).click();
+      await expect(page.getByLabel('Workforce view')).toHaveValue(view);
+      await expect(page.getByText(total ? new RegExp(` · ${total} records$`) : 'No records found')).toBeVisible();
+      await page.reload();
+      await expect(page.getByLabel('Workforce view')).toHaveValue(view);
+    }
+    await page.getByLabel('Workforce view').selectOption('ALL');
+    await expect(page.getByText(new RegExp(` · ${updated.totalEmployees} records$`))).toBeVisible();
+    await page.goto('/employees');
+    await expect(page.getByLabel('Workforce view')).toHaveValue('CURRENT');
   } finally { await profile.close(); }
 });

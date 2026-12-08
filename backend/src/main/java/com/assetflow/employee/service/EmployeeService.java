@@ -15,6 +15,7 @@ import com.assetflow.employee.dto.EmployeeResponse;
 import com.assetflow.employee.dto.EmployeeStatusUpdateRequest;
 import com.assetflow.employee.entity.Employee;
 import com.assetflow.employee.entity.EmploymentStatus;
+import com.assetflow.employee.entity.WorkforceView;
 import com.assetflow.employee.mapper.EmployeeMapper;
 import com.assetflow.employee.repository.EmployeeRepository;
 import com.assetflow.employee.repository.EmployeeSpecifications;
@@ -32,6 +33,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
@@ -58,16 +60,18 @@ public class EmployeeService {
     private final LicenseMapper licenseMapper;
     private final AuditLogService auditLogService;
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<EmployeeResponse> findAll(
             String search,
             UUID departmentId,
-            EmploymentStatus status,
+            WorkforceView workforce,
             boolean assignable,
             boolean openOffboarding,
             Pageable pageable
     ) {
-        var filters = EmployeeSpecifications.withFilters(search, departmentId, status);
+        var today = departureAccess.today();
+        var filters = EmployeeSpecifications.withFilters(search, departmentId, null)
+                .and(EmployeeSpecifications.workforce(workforce, today));
         if (assignable) {
             filters = filters.and(departureAccess.eligibleEmployees());
         }
@@ -84,7 +88,9 @@ public class EmployeeService {
             }
         }
 
-        return PageResponse.from(page, emp -> employeeMapper.toResponse(emp, assetCounts.getOrDefault(emp.getId(), 0L)));
+        var effectiveDepartures = departureAccess.effectiveDepartures(employeeIds, today);
+        return PageResponse.from(page, emp -> employeeMapper.toResponse(emp, assetCounts.getOrDefault(emp.getId(), 0L),
+                effectiveDepartures.get(emp.getId())));
     }
 
     @Transactional(readOnly = true)

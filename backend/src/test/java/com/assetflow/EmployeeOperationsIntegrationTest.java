@@ -103,6 +103,41 @@ class EmployeeOperationsIntegrationTest {
     }
 
     @Test
+    void workforceCountsUseTheSameDefinitionsAsPaginatedLists() throws Exception {
+        Session hr = session(RoleName.HR_MANAGER, null);
+        JsonNode baseline = read("/dashboard/overview", hr, 200);
+        employee();
+        employee();
+        employee();
+        String onLeave = employee();
+        send(patch("/employees/" + onLeave + "/status"), hr, 200, Map.of("status", "ON_LEAVE"));
+        for (int i = 0; i < 3; i++) {
+            send(post("/employees/" + employee() + "/offboarding"), hr, 200,
+                    Map.of("departureDate", TODAY.toString(), "departureType", "RESIGNATION"));
+        }
+
+        JsonNode dashboard = read("/dashboard/overview", hr, 200);
+        for (Object[] check : new Object[][]{
+                {"currentWorkforce", "CURRENT", 4}, {"activeEmployees", "ACTIVE", 3},
+                {"employeesOnLeave", "ON_LEAVE", 1}, {"inactiveEmployees", "INACTIVE", 3},
+                {"totalEmployees", "ALL", 7}}) {
+            String metric = (String) check[0];
+            long total = (int) check[2];
+            String path = "/employees?size=1&workforce=" + check[1];
+            assertThat(read(path + "&departmentId=" + department, hr, 200).path("totalElements").asLong())
+                    .isEqualTo(total);
+            assertThat(dashboard.path(metric).asLong()).isEqualTo(baseline.path(metric).asLong() + total);
+            assertThat(read(path, hr, 200).path("totalElements").asLong()).isEqualTo(dashboard.path(metric).asLong());
+        }
+
+        send(patch("/employees/" + onLeave + "/status"), hr, 200, Map.of("status", "ACTIVE"));
+        JsonNode returned = read("/dashboard/overview", hr, 200);
+        assertThat(returned.path("activeEmployees").asLong()).isEqualTo(dashboard.path("activeEmployees").asLong() + 1);
+        assertThat(returned.path("employeesOnLeave").asLong()).isEqualTo(baseline.path("employeesOnLeave").asLong());
+        assertThat(returned.path("currentWorkforce").asLong()).isEqualTo(dashboard.path("currentWorkforce").asLong());
+    }
+
+    @Test
     void scheduledDepartureSeparatesCutoffFromObligationsAndSupportsCancellation() throws Exception {
         String employee = employee();
         Session employeeSession = session(RoleName.EMPLOYEE, employee);
@@ -117,6 +152,7 @@ class EmployeeOperationsIntegrationTest {
 
         var future = Map.of("departureDate", TODAY.plusDays(2).toString(), "departureType", "DISMISSAL",
                 "notes", "Private synthetic HR note");
+        long openBefore = read("/dashboard/overview", hr, 200).path("openOffboardings").asLong();
         read(flow, hr, 200);
         send(post(flow), it, 403, future);
         send(post(flow), technician, 403, future);
@@ -146,6 +182,7 @@ class EmployeeOperationsIntegrationTest {
 
         JsonNode schedule = send(post(flow), hr, 200, future);
         assertThat(schedule.path("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(read("/dashboard/overview", hr, 200).path("openOffboardings").asLong()).isEqualTo(openBefore + 1);
         assertThat(schedule.path("departureType").asText()).isEqualTo("DISMISSAL");
         assertThat(read(flow, hr, 200).path("notes").asText()).isEqualTo("Private synthetic HR note");
         JsonNode operational = read(flow, it, 200);
@@ -158,6 +195,7 @@ class EmployeeOperationsIntegrationTest {
         assertThat(schedule.path("licenses").size()).isEqualTo(1);
         send(post(cancelPath), it, 403, null);
         assertThat(send(post(cancelPath), hr, 200, null).hasNonNull("cancelledAt")).isTrue();
+        assertThat(read("/dashboard/overview", hr, 200).path("openOffboardings").asLong()).isEqualTo(openBefore);
         assertThat(read(flow, hr, 200).path("status").asText()).isEqualTo("CANCELLED");
         assertThat(read("/offboarding/history?employeeId=" + employee, hr, 200).path("content").get(0)
                 .path("status").asText()).isEqualTo("CANCELLED");
@@ -167,8 +205,14 @@ class EmployeeOperationsIntegrationTest {
         departures.processDueDepartures();
         read("/auth/me", employeeSession, 200);
         assertThat(ids(read("/offboarding", it, 200))).contains(scheduled);
+        String currentList = "/employees?workforce=CURRENT&departmentId=" + department;
+        assertThat(ids(read(currentList, hr, 200).path("content"))).contains(employee);
 
         clock.date = TODAY.plusDays(2);
+        assertThat(ids(read(currentList, hr, 200).path("content"))).doesNotContain(employee);
+        var due = read("/employees?workforce=INACTIVE&departmentId=" + department, hr, 200).path("content").get(0);
+        assertThat(due.path("terminatedAt").asText()).isEqualTo(clock.today().toString());
+        assertThat(ids(read("/offboarding", it, 200))).contains(scheduled);
         departures.processDueDepartures();
         departures.processDueDepartures();
         read("/auth/me", employeeSession, 401);

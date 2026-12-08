@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,6 +18,17 @@ public interface OffboardingRepository extends JpaRepository<Offboarding, UUID> 
     Optional<Offboarding> findByEmployeeIdAndCancelledAtIsNull(UUID employeeId);
 
     boolean existsByEmployeeIdAndCancelledAtIsNullAndDepartureDateLessThanEqual(UUID employeeId, LocalDate today);
+
+    interface DueDate {
+        UUID getEmployeeId();
+        LocalDate getDepartureDate();
+    }
+
+    @Query("""
+            SELECT o.employee.id AS employeeId, o.departureDate AS departureDate FROM Offboarding o
+            WHERE o.employee.id IN :employeeIds AND o.cancelledAt IS NULL AND o.departureDate <= :today
+            """)
+    List<DueDate> findEffectiveDepartures(Collection<UUID> employeeIds, LocalDate today);
 
     @Query("""
             SELECT o.employee.id FROM Offboarding o

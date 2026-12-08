@@ -18,9 +18,7 @@ import com.assetflow.dashboard.dto.DashboardDtos.LabelCount;
 import com.assetflow.dashboard.dto.DashboardDtos.LicenseStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.MaintenanceStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.MonthlyTrend;
-import com.assetflow.employee.repository.EmployeeRepository;
-import com.assetflow.employee.repository.EmployeeSpecifications;
-import com.assetflow.employee.entity.EmploymentStatus;
+import com.assetflow.employee.service.WorkforceService;
 import com.assetflow.license.entity.LicenseStatus;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.SoftwareLicenseRepository;
@@ -36,6 +34,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -50,7 +49,7 @@ public class DashboardService {
             List.of(MaintenanceStatus.REPORTED, MaintenanceStatus.IN_PROGRESS);
 
     private final AssetRepository assetRepository;
-    private final EmployeeRepository employeeRepository;
+    private final WorkforceService workforceService;
     private final AssetAssignmentRepository assignmentRepository;
     private final MaintenanceRepository maintenanceRepository;
     private final SoftwareLicenseRepository licenseRepository;
@@ -62,7 +61,7 @@ public class DashboardService {
     private final AppProperties appProperties;
     private final BusinessDate businessDate;
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public DashboardOverviewResponse getOverview(UserPrincipal currentUser) {
         LocalDate today = LocalDate.now();
         LocalDate licenseHorizon = today.plusDays(appProperties.notifications().licenseWarningDays());
@@ -73,13 +72,7 @@ public class DashboardService {
         long assignedAssets = assetRepository.countByStatus(AssetStatus.ASSIGNED);
         long inRepairAssets = assetRepository.countByStatus(AssetStatus.IN_REPAIR);
         long retiredAssets = assetRepository.countByStatus(AssetStatus.RETIRED);
-        boolean canReadEmployees = currentUser.hasPermission("EMPLOYEE_READ");
-        boolean canReadDepartures = canReadEmployees
-                && (currentUser.hasPermission("OFFBOARDING_MANAGE") || currentUser.hasPermission("OFFBOARDING_QUEUE"));
-        Long totalEmployees = canReadEmployees ? employeeRepository.count() : null;
-        Long activeEmployees = canReadEmployees
-                ? employeeRepository.count(EmployeeSpecifications.withFilters(null, null, EmploymentStatus.ACTIVE)) : null;
-        Long openOffboardings = canReadDepartures ? employeeRepository.count(EmployeeSpecifications.openOffboarding()) : null;
+        var workforce = workforceService.counts(null, businessDate.today(), currentUser);
         long activeLicenses = licenseRepository.countByStatus(LicenseStatus.ACTIVE);
         long expiringLicensesCount = licenseRepository.countExpiringBetween(today, licenseHorizon);
         long expiringWarrantiesCount = assetRepository.countWarrantiesExpiringBetween(today, warrantyHorizon);
@@ -119,9 +112,12 @@ public class DashboardService {
                 assignedAssets,
                 inRepairAssets,
                 retiredAssets,
-                totalEmployees,
-                activeEmployees,
-                openOffboardings,
+                workforce == null ? null : workforce.all(),
+                workforce == null ? null : workforce.current(),
+                workforce == null ? null : workforce.active(),
+                workforce == null ? null : workforce.onLeave(),
+                workforce == null ? null : workforce.inactive(),
+                workforce == null ? null : workforce.openOffboardings(),
                 activeLicenses,
                 expiringLicensesCount,
                 expiringWarrantiesCount,

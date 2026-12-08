@@ -307,7 +307,10 @@ export interface DashboardOverviewResponse {
   inRepairAssets: number;
   retiredAssets: number;
   totalEmployees?: number;
+  currentWorkforce?: number;
   activeEmployees?: number;
+  employeesOnLeave?: number;
+  inactiveEmployees?: number;
   openOffboardings?: number;
   activeSoftwareLicenses: number;
   licensesNearingExpiration: number;

@@ -3,6 +3,8 @@ import type {
 } from '@/types/api';
 import { cleanParams, type ApiClient } from './api-client';
 
+export type WorkforceView = 'CURRENT' | EmploymentStatus | 'ALL';
+
 export interface EmployeePayload {
   employeeCode: string;
   firstName: string;
@@ -19,7 +21,7 @@ export interface EmployeePayload {
 export function createEmployeeService(client: ApiClient) {
   return {
     list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | '';
-      assignable?: boolean; openOffboarding?: boolean }) =>
+      assignable?: boolean; openOffboarding?: boolean; workforce?: WorkforceView }) =>
       client
         .get<PageResponse<EmployeeResponse>>('/employees', { params: cleanParams(params) })
         .then((r) => r.data),
