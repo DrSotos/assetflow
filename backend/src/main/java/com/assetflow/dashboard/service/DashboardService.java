@@ -22,6 +22,7 @@ import com.assetflow.employee.repository.EmployeeRepository;
 import com.assetflow.license.entity.LicenseStatus;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.SoftwareLicenseRepository;
+import com.assetflow.maintenance.dto.MaintenanceResponse;
 import com.assetflow.maintenance.entity.MaintenanceRecord;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
 import com.assetflow.maintenance.mapper.MaintenanceMapper;
@@ -87,7 +88,7 @@ public class DashboardService {
                         maintenanceScope, PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent().stream()
                 .map(maintenanceMapper::toResponse)
-                .toList() : List.<com.assetflow.maintenance.dto.MaintenanceResponse>of();
+                .toList() : List.<MaintenanceResponse>of();
 
         var upcomingLicenses = licenseRepository.findExpiringBetween(today, licenseHorizon).stream()
                 .limit(5)

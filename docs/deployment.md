@@ -61,3 +61,10 @@ The [Render Blueprint](../render.yaml) creates a Docker web service and PostgreS
 Import the same GitHub repository in Vercel with `frontend` as the root directory. Set `VITE_API_BASE_URL` to the Render API origin followed by `/api/v1` and deploy. Vite reads this public setting at build time. The [Vercel configuration](../frontend/vercel.ts) handles direct navigation to frontend routes and redirects this project's production deployment URLs to `https://assetflow-rose-theta.vercel.app`. Use that stable origin in Render's CORS settings.
 
 The Blueprint selects the free plans for a preview with disposable data. Free Render PostgreSQL expires after 30 days. [Render free plan limits](https://render.com/docs/free)
+
+
+## Scheduled employee operations
+
+Set `ASSETFLOW_BUSINESS_TIME_ZONE` to an IANA zone such as `Europe/Athens` when the organization uses a local business date. The default is `UTC`. Employee departures and overdue returns use this setting.
+
+The API processes scheduled cutoffs and reminders while it is running. It picks up persisted work on startup after downtime. Authentication and assignment eligibility check the departure date directly. A deployment that must persist cutoffs and send reminders while idle needs an always-on API instance.

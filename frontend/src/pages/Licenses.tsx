@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/AuthContext';
 import { Details, QueryContent, Section } from '@/components/Detail';
 import { lookupField } from '@/components/Lookup';
@@ -57,14 +57,19 @@ export function Licenses() {
   const [status, setStatus] = useState<LicenseStatus | ''>('');
   const [type, setType] = useState<LicenseType | ''>('');
   const [creating, setCreating] = useState(false);
-  const params = { page: state.page, search: state.search, status, licenseType: type };
+  const [routeParams, setRouteParams] = useSearchParams();
+  const available = routeParams.get('available') === 'true';
+  const params = { page: state.page, search: state.search, status, licenseType: type, available: available || undefined };
   const query = useQuery({ queryKey: ['licenses', params], queryFn: () => licenseService.list(params) });
   return <>
     <PageHeader title="Software licenses" description="Track subscriptions, seat allocations and renewals."
       actions={hasPermission('LICENSE_WRITE') && <AddButton onClick={() => setCreating(true)}>Add license</AddButton>} />
     <Records query={query} columns={licenseColumns} onPageChange={state.setPage}
       toolbar={<SearchBox value={state.search} onSearch={state.onSearch} label="Search licenses" />}
-      filterCount={[status, type].filter(Boolean).length} onClearFilters={() => { setStatus(''); setType(''); state.setPage(0); }} filters={<>
+      filterCount={[status, type, available].filter(Boolean).length}
+      onClearFilters={() => { setStatus(''); setType(''); setRouteParams({}); state.setPage(0); }} filters={<>
+      <Filter label="Seat availability" value={available ? 'available' : ''} items={[{ value: 'available', label: 'Available seats' }]}
+        onChange={value => { setRouteParams(value ? { available: 'true' } : {}); state.setPage(0); }} />
       <Filter label="Statuses" value={status} items={options(licenseStatuses)} onChange={value => { setStatus(value as LicenseStatus | ''); state.setPage(0); }} />
       <Filter label="License types" value={type} items={options(licenseTypes)} onChange={value => { setType(value as LicenseType | ''); state.setPage(0); }} />
     </>} />

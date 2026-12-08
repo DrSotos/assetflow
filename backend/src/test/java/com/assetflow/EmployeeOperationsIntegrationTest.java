@@ -120,7 +120,7 @@ class EmployeeOperationsIntegrationTest {
         send(post(flow), employeeSession, 403, future);
         send(post("/assignments"), hr, 403, Map.of("assetId", assigned, "employeeId", employee));
         send(post("/licenses/" + license + "/revoke"), hr, 403, Map.of("employeeId", employee));
-        read("/audit", hr, 403);
+        read("/audit-logs", hr, 403);
         read("/users", it, 403);
         read("/roles", superAdmin, 200);
         send(patch(profile + "/status"), hr, 200, Map.of("status", "ON_LEAVE"));

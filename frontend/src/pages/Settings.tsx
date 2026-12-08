@@ -56,9 +56,9 @@ function userEditor(roles: RoleResponse[], descriptions: Map<string, string>, ro
           <input type="checkbox" name="roles" value={role.name} defaultChecked={row?.roles.includes(role.name)} />
           {options([role.name])[0].label}
         </label>
+        <p className="mt-1 text-sm text-muted-foreground">{role.description}</p>
         <details className="mt-1 text-sm text-muted-foreground">
           <summary className="cursor-pointer">View permissions for {options([role.name])[0].label}</summary>
-          {role.name === 'EMPLOYEE' && <p className="mt-1">{role.description}</p>}
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {[...role.permissions].sort().map(code => <li key={code}>{descriptions.get(code) ?? options([code])[0].label}</li>)}
           </ul>

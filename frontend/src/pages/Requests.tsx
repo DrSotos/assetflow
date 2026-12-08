@@ -131,7 +131,7 @@ function RequestRecord({ row }: { row: ItRequest }) {
     <PageHeader title={row.title} description={kindLabels[row.kind]} actions={<>
       {triage && row.status === 'PENDING' && <>
         {!problem && <Link className="inline-flex h-9 items-center rounded-md border bg-card px-4 text-sm font-medium hover:bg-muted"
-          to={equipment ? '/assets?status=AVAILABLE' : '/licenses'}>Check availability</Link>}
+          to={equipment ? '/assets?status=AVAILABLE' : '/licenses?available=true'}>Check availability</Link>}
         <Button variant="outline" onClick={() => setEditor(decision(false))}>{rejectLabel}</Button>
         <Button onClick={() => setEditor(decision(true))}>{acceptLabel}</Button>
       </>}
