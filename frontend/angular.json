@@ -1,0 +1,39 @@
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "assetflow": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src/angular",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/angular/main.ts",
+            "index": "src/angular/index.html",
+            "tsConfig": "tsconfig.angular.json",
+            "styles": ["src/index.css"],
+            "outputPath": "dist",
+            "polyfills": ["zone.js"],
+            "assets": [{ "glob": "runtime-config.js", "input": "public", "output": "/" }]
+          },
+          "configurations": {
+            "production": { "outputHashing": "all" },
+            "development": { "optimization": false, "sourceMap": true }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": { "buildTarget": "assetflow:build:development", "port": 5173, "proxyConfig": "proxy.conf.cjs" }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": { "tsConfig": "tsconfig.angular.spec.json", "include": ["src/angular/**/*.spec.ts"] }
+        }
+      }
+    }
+  }
+}

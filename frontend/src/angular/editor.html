@@ -1,0 +1,86 @@
+<af-modal [title]="editor().title" [message]="editor().message" [busy]="saving()" (closed)="workspace.closeEditor()">
+  <form [id]="id" [formGroup]="form" (submit)="submit($event)" (input)="clearFieldError()" class="space-y-4">
+    <fieldset [disabled]="saving()" [class]="review() ? 'hidden' : 'grid min-w-0 gap-4 sm:grid-cols-2'">
+      @for (field of editor().fields; track field.name) {
+        @if (field.roles; as roles) {
+          <fieldset class="min-w-0 sm:col-span-2">
+            <legend class="mb-1.5 text-sm font-medium">{{field.label}}</legend>
+            <div class="space-y-3">
+              @for (role of roles; track role.value) {
+                <div class="rounded-md border p-3">
+                  <label class="flex items-center gap-2 text-sm font-medium">
+                    <input type="checkbox" name="roles" [value]="role.value" [checked]="role.checked"> {{role.label}}
+                  </label>
+                  <p class="mt-1 text-sm text-muted-foreground">{{role.description}}</p>
+                  <details class="mt-1 text-sm text-muted-foreground">
+                    <summary class="cursor-pointer">View permissions for {{role.label}}</summary>
+                    <ul class="mt-1 list-disc space-y-1 pl-5">
+                      @for (permission of role.permissions; track $index) { <li>{{permission}}</li> }
+                    </ul>
+                  </details>
+                </div>
+              }
+            </div>
+          </fieldset>
+        } @else {
+          <div class="min-w-0" [class]="field.type === 'textarea' || field.lookup ? 'sm:col-span-2' : ''">
+            <label [for]="id + '-' + field.name" class="mb-1.5 block text-sm font-medium">{{field.label}}</label>
+            @if (field.lookup) {
+              <af-lookup [field]="field" [fieldId]="id + '-' + field.name" [control]="form.controls[field.name]" (ready)="ready(field.name, $event)"/>
+            } @else if (field.items || field.loadItems) {
+              <select class="af-input" [id]="id + '-' + field.name" [name]="field.name" [formControlName]="field.name" [required]="!!field.required">
+                <option value="">{{blocked().has(field.name) ? 'Loading…' : field.required ? 'Select an option' : 'None'}}</option>
+                @for (option of field.items || items()[field.name] || []; track option.value) { <option [value]="option.value">{{option.label}}</option> }
+              </select>
+            } @else if (field.type === 'textarea') {
+              <textarea class="af-input min-h-24 py-2" [id]="id + '-' + field.name" [name]="field.name" [formControlName]="field.name"
+                [required]="!!field.required" [attr.maxlength]="field.maxLength"></textarea>
+            } @else if (field.type === 'checkbox') {
+              <input type="checkbox" [id]="id + '-' + field.name" [name]="field.name" [formControlName]="field.name">
+            } @else {
+              <input class="af-input" [id]="id + '-' + field.name"
+                [class.masked-input]="field.masked" [name]="field.name" [formControlName]="field.name"
+                [type]="inputType(field)" [required]="!!field.required" [attr.min]="field.min" [attr.max]="field.max"
+                [attr.step]="field.step" [attr.minlength]="field.minLength" [attr.maxlength]="field.maxLength"
+                [attr.autocomplete]="field.autoComplete || (field.type === 'password' ? 'new-password' : null)"
+                [attr.spellcheck]="field.masked ? 'false' : null" [attr.aria-invalid]="fieldError(field.name) ? 'true' : null"
+                [attr.aria-describedby]="fieldError(field.name) ? id + '-' + field.name + '-error' : null">
+            }
+            @if (field.help) { <p class="mt-1 text-xs text-muted-foreground">{{field.help}}</p> }
+            @if (loadErrors()[field.name]; as loadError) {
+              <p role="alert" class="text-sm text-destructive">{{loadError}}
+                <button class="af-button" type="button" (click)="loadOptions(field)">Retry</button>
+              </p>
+            }
+            @if (fieldError(field.name); as validation) {
+              <p [id]="id + '-' + field.name + '-error'" role="alert" class="mt-1 text-xs text-destructive">{{validation}}</p>
+            }
+          </div>
+        }
+      }
+    </fieldset>
+    @if (review(); as confirmation) {
+      <section [attr.aria-label]="editor().reviewTitle ?? 'Review assignment'" class="rounded-lg border p-4">
+        <h3 class="mb-3 text-sm font-semibold">{{editor().reviewTitle ?? 'Review assignment'}}</h3>
+        <dl class="grid gap-3 text-sm sm:grid-cols-2">
+          @for (entry of confirmation.values; track entry[0]) {
+            <div class="min-w-0"><dt class="text-xs font-medium text-muted-foreground">{{entry[0]}}</dt><dd class="break-words">{{entry[1]}}</dd></div>
+          }
+        </dl>
+      </section>
+    }
+    @if (globalError(); as problem) {
+      <p role="alert" class="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{{problem}}</p>
+    }
+  </form>
+  <footer footer class="grid shrink-0 grid-cols-2 gap-2 border-t px-4 py-3 sm:flex sm:flex-wrap sm:justify-end sm:px-6">
+    <button class="af-button" type="button" [disabled]="saving()" (click)="workspace.closeEditor()">Cancel</button>
+    @if (review()) {
+      <button class="af-button" type="button" [disabled]="saving()" (click)="review.set(undefined); error.set(undefined)">Back to edit</button>
+    }
+    <button class="af-button" [class.col-span-2]="review()" [attr.data-variant]="editor().destructive ? 'danger' : 'primary'"
+      type="submit" [attr.form]="id" [disabled]="saving() || blocked().size > 0">
+      {{saving() ? 'Saving…' : editor().review && !review() ? (editor().reviewTitle ?? 'Review assignment') : editor().label ?? 'Save changes'}}
+    </button>
+  </footer>
+</af-modal>

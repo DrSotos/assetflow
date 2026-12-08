@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.angular.json",
+  "compilerOptions": { "types": ["vitest/globals"] },
+  "files": [],
+  "include": ["src/angular/**/*.spec.ts"]
+}
