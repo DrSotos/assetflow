@@ -70,11 +70,11 @@ export class GlobalSearchComponent implements OnDestroy {
     };
     const groups = await Promise.all([
       ...(session.has('ASSET_READ') ? [run('Assets', '/assets', () => api.assetService.list({ search, size: 5 })
-        .then(page => page.content.map(row => ({ id: row.id, name: `${row.assetTag} · ${row.name}` })))] : []),
+        .then(page => page.content.map(row => ({ id: row.id, name: `${row.assetTag} · ${row.name}` }))))] : []),
       ...(session.has('EMPLOYEE_READ') ? [run('Employees', '/employees', () => api.employeeService.list({ search, size: 5 })
-        .then(page => page.content.map(row => ({ id: row.id, name: row.fullName })))] : []),
+        .then(page => page.content.map(row => ({ id: row.id, name: row.fullName }))))] : []),
       ...(session.has('LICENSE_READ') ? [run('Software licenses', '/licenses', () => api.licenseService.list({ search, size: 5 })
-        .then(page => page.content.map(row => ({ id: row.id, name: row.softwareName })))] : []),
+        .then(page => page.content.map(row => ({ id: row.id, name: row.softwareName }))))] : []),
     ]);
     if (version === this.version) {
       this.groups.set(groups);

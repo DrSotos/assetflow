@@ -26,7 +26,7 @@ import { type Cell, type Content } from './ui-model';
             <a class="af-button" [attr.data-variant]="action.variant || 'outline'" [routerLink]="url(to)"
               [attr.aria-label]="action.aria || null">{{action.label}}</a>
           } @else {
-            <button type="button" class="af-button" [attr.data-variant]="action.variant || 'outline'" [disabled]="action.disabled"
+            <button type="button" class="af-button" [attr.data-variant]="action.variant || 'outline'" [disabled]="!!action.disabled"
               [attr.aria-label]="action.aria || null" (click)="action.run?.()">{{action.label}}</button>
           }
         }

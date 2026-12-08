@@ -83,7 +83,7 @@ export class RecordsComponent {
     const values = { ...this.query(), ...changes };
     if (this.table().routeState) {
       const tree = this.router.parseUrl(this.router.url);
-      const params = { ...tree.queryParams, ...changes, page: page || null };
+      const params: Record<string, string | number | null> = { ...tree.queryParams, ...changes, page: page || null };
       for (const key of Object.keys(params)) {
         if (!params[key] || params[key] === this.table().defaults?.[key]) delete params[key];
       }

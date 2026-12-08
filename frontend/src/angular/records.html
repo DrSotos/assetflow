@@ -99,7 +99,7 @@
                   @for (column of table().columns; track column.label; let i = $index) {
                     @if (visible(i)) {
                       <td role="cell" [attr.data-compact]="column.compact || null" [attr.data-empty]="row.cells[i] == null ? '' : null"
-                        [id]="column.compact === 'detail' ? filterId + row.id + i : null">
+                        [attr.id]="column.compact === 'detail' ? filterId + row.id + i : null">
                         @if (i > 0) { <span aria-hidden="true" class="record-label">{{column.label}}</span> }
                         <div class="min-w-0"><af-content [value]="row.cells[i]"/></div>
                       </td>

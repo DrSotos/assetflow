@@ -559,6 +559,12 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toHaveCount(0);
     await dialog(page).getByRole('button', { name: 'Review assignment' }).click();
     await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toContainText(employee);
+    await page.route(url => url.pathname === '/api/v1/assignments', async route => {
+      if (route.request().method() !== 'POST') { await route.continue(); return; }
+      await route.fulfill({ status: 422, json: { message: 'The asset is temporarily unavailable' } });
+    }, { times: 1 });
+    await dialog(page).getByRole('button', { name: 'Assign equipment', exact: true }).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('The asset is temporarily unavailable');
     await submitDialog(page, 'Assign equipment');
     await expect(assetRow()).toContainText(employee);
     await assetRow().getByRole('button', { name: 'Transfer', exact: true }).click();
@@ -987,6 +993,33 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
     await submitDialog(page, 'Accept report');
     await expect(page.getByRole('link', { name: 'View maintenance ticket', exact: true })).toBeVisible();
     await expectFit(page);
+
+    const software = `Workflow software ${id}`;
+    const license = await apiPost('/licenses', {
+      softwareName: software, softwareVendor: 'Fixture', licenseType: 'SUBSCRIPTION',
+      totalPurchasedSeats: 1, purchaseDate: '2025-01-15',
+    });
+    await phone.goto('/requests');
+    await button(phone, 'Request equipment or software').click();
+    await field(phone, 'Request type').selectOption('SOFTWARE');
+    await field(phone, 'What do you need?').fill(software);
+    await field(phone, 'Reason and requirements').fill('Needed for fixture work.');
+    await submitDialog(phone, 'Submit request');
+    await expect(heading(phone, software)).toBeVisible();
+
+    await page.goto(new URL(phone.url()).pathname);
+    await button(page, 'Approve request').click();
+    await field(page, 'Reason').fill('Approved for fixture work.');
+    await submitDialog(page, 'Approve request');
+    await expect(page.getByText('APPROVED', { exact: true })).toBeVisible();
+    expect((await apiGet(`/licenses/${license.id}`)).allocatedSeats).toBe(0);
+    await button(page, 'Fulfill request').click();
+    await dialog(page).getByLabel('Search available license seat options').fill(software);
+    await chooseMatchingOption(page, 'Available license seat', new RegExp(software));
+    await dialog(page).getByRole('button', { name: 'Review fulfillment', exact: true }).click();
+    await submitDialog(page, 'Allocate seat');
+    await expect(page.getByText('FULFILLED', { exact: true })).toBeVisible();
+    expect((await apiGet(`/licenses/${license.id}`)).allocatedSeats).toBe(1);
   } finally {
     await phone.close();
   }

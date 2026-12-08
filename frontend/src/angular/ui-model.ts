@@ -19,7 +19,7 @@ export interface Field {
   lookup?: Lookup;
   initial?: Option;
   exclude?: string;
-  roles?: (Option & { checked: boolean; description: string; permissions: string[] })[];
+  roles?: (Option & { checked: boolean; description: string | null; permissions: string[] })[];
   masked?: boolean;
   waitForOptions?: boolean;
   min?: number;
