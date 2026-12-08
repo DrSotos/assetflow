@@ -76,6 +76,7 @@ test('offboarding shows failed, scheduled, canceled and completed outcomes on re
   await page.reload();
   await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();
   await page.goto('/offboarding');
+  await expect(heading(page, 'Offboarding queue')).toBeVisible();
   await expect(heading(page, employeeName)).toHaveCount(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -94,5 +95,6 @@ test('offboarding shows failed, scheduled, canceled and completed outcomes on re
   await page.reload();
   await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
   await page.goto('/offboarding');
+  await expect(heading(page, 'Offboarding queue')).toBeVisible();
   await expect(heading(page, employeeName)).toHaveCount(0);
 });

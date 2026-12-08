@@ -131,10 +131,13 @@ class EmployeeOperationsIntegrationTest {
         read("/users", hr, 403);
         read("/roles", superAdmin, 200);
         JsonNode profileBefore = read(profile, hr, 200);
-        JsonNode edited = send(put(profile), hr, 200, Map.of("employeeCode", profileBefore.path("employeeCode").asText(),
+        var edit = Map.of("employeeCode", profileBefore.path("employeeCode").asText(),
                 "firstName", "Workflow", "lastName", profileBefore.path("lastName").asText(),
                 "workEmail", profileBefore.path("workEmail").asText(), "departmentId", department,
-                "jobTitle", "Updated QA role", "hireDate", "2025-01-15"));
+                "jobTitle", "Updated QA role", "hireDate", "2025-01-15");
+        send(put(profile), technician, 403, edit);
+        send(put(profile), employeeSession, 403, edit);
+        JsonNode edited = send(put(profile), hr, 200, edit);
         assertThat(edited.path("jobTitle").asText()).isEqualTo("Updated QA role");
         send(patch(profile + "/status"), hr, 200, Map.of("status", "ON_LEAVE"));
         send(patch(profile + "/status"), it, 403, Map.of("status", "ACTIVE"));
@@ -166,11 +169,11 @@ class EmployeeOperationsIntegrationTest {
         assertThat(ids(read("/offboarding", it, 200))).contains(scheduled);
 
         clock.date = TODAY.plusDays(2);
+        departures.processDueDepartures();
+        departures.processDueDepartures();
         read("/auth/me", employeeSession, 401);
         assertThat(ids(read("/employees?assignable=true", it, 200).path("content"))).doesNotContain(employee);
         send(post(flow + "/" + scheduled + "/cancel"), hr, 409, null);
-        departures.processDueDepartures();
-        departures.processDueDepartures();
         String departedUsername = users.findById(uuid(employeeSession.id())).orElseThrow().getUsername();
         send(post("/auth/login"), null, 401, Map.of("usernameOrEmail", departedUsername, "password", PASSWORD));
         assertThat(read(flow, it, 200).path("status").asText()).isEqualTo("IN_PROGRESS");
@@ -204,8 +207,8 @@ class EmployeeOperationsIntegrationTest {
         assertThat(ids(history)).containsExactly(scheduled, schedule.path("id").asText());
         assertThat(history.get(0).path("status").asText()).isEqualTo("COMPLETED");
         assertThat(history.toString()).doesNotContain("DISMISSAL", "Private synthetic HR note");
-        assertThat(read("/audit-logs?entityId=" + employee, superAdmin, 200).toString())
-                .doesNotContain("DISMISSAL", "Private synthetic HR note");
+        JsonNode audit = read("/audit-logs?actionType=OFFBOARDING_STARTED", superAdmin, 200).path("content");
+        assertThat(audit.toString()).contains(employee).doesNotContain("DISMISSAL", "Private synthetic HR note");
         assertThat(auditCount(employee, "OFFBOARDING_ACCESS_CUTOFF")).isEqualTo(1);
         assertThat(auditCount(employee, "OFFBOARDING_COMPLETED")).isEqualTo(1);
         assertThat(auditCount(employee, "OFFBOARDING_CANCELLED")).isEqualTo(1);

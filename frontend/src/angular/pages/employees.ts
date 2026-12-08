@@ -61,7 +61,7 @@ export const employeesPage: PageLoader = async workspace => {
     ],
     table: records(employeeColumns, (query, page) => workspace.api.employeeService.list({
       page, search: query.search, status: query['status'] as EmploymentStatus | '', departmentId: query['departmentId'],
-      openOffboarding: departureAccess && query['openOffboarding'] === 'true' || undefined,
+      openOffboarding: departureAccess && query['openOffboarding'] === 'true' ? true : undefined,
     }), {
       routeState: true, search: 'Search employees', filters: [
         ...(departments ? [{ name: 'departmentId', label: 'Departments', items: departments }] : []),

@@ -23,7 +23,9 @@ public class Offboarding {
 
     private LocalDate departureDate;
     @Enumerated(EnumType.STRING)
+    @Column(length = 20)
     private DepartureType departureType;
+    @Column(length = 2000)
     private String departureNotes;
     private Instant createdAt;
     private Instant cutoffAt;
