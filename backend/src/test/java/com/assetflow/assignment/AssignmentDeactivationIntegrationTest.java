@@ -71,7 +71,8 @@ class AssignmentDeactivationIntegrationTest {
             grant = () -> assignments.assign(new CreateAssignmentRequest(asset, recipient, null, null, null),
                     actor, "127.0.0.1");
         }
-        Runnable deactivate = () -> offboarding.start(recipient, businessDate.today(), actor, "127.0.0.1");
+        Runnable deactivate = () -> offboarding.start(recipient, businessDate.today(),
+                com.assetflow.employee.entity.DepartureType.RESIGNATION, null, actor, "127.0.0.1");
         Runnable first = deactivateFirst ? deactivate : grant;
         Runnable second = deactivateFirst ? grant : deactivate;
 

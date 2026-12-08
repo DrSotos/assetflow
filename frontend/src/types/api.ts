@@ -306,7 +306,9 @@ export interface DashboardOverviewResponse {
   assignedAssets: number;
   inRepairAssets: number;
   retiredAssets: number;
-  totalEmployees: number;
+  totalEmployees?: number;
+  activeEmployees?: number;
+  openOffboardings?: number;
   activeSoftwareLicenses: number;
   licensesNearingExpiration: number;
   warrantiesNearingExpiration: number;

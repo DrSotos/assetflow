@@ -19,6 +19,8 @@ import com.assetflow.dashboard.dto.DashboardDtos.LicenseStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.MaintenanceStatisticsResponse;
 import com.assetflow.dashboard.dto.DashboardDtos.MonthlyTrend;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.repository.EmployeeSpecifications;
+import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.license.entity.LicenseStatus;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.SoftwareLicenseRepository;
@@ -71,7 +73,13 @@ public class DashboardService {
         long assignedAssets = assetRepository.countByStatus(AssetStatus.ASSIGNED);
         long inRepairAssets = assetRepository.countByStatus(AssetStatus.IN_REPAIR);
         long retiredAssets = assetRepository.countByStatus(AssetStatus.RETIRED);
-        long totalEmployees = employeeRepository.count();
+        boolean canReadEmployees = currentUser.hasPermission("EMPLOYEE_READ");
+        boolean canReadDepartures = canReadEmployees
+                && (currentUser.hasPermission("OFFBOARDING_MANAGE") || currentUser.hasPermission("OFFBOARDING_QUEUE"));
+        Long totalEmployees = canReadEmployees ? employeeRepository.count() : null;
+        Long activeEmployees = canReadEmployees
+                ? employeeRepository.count(EmployeeSpecifications.withFilters(null, null, EmploymentStatus.ACTIVE)) : null;
+        Long openOffboardings = canReadDepartures ? employeeRepository.count(EmployeeSpecifications.openOffboarding()) : null;
         long activeLicenses = licenseRepository.countByStatus(LicenseStatus.ACTIVE);
         long expiringLicensesCount = licenseRepository.countExpiringBetween(today, licenseHorizon);
         long expiringWarrantiesCount = assetRepository.countWarrantiesExpiringBetween(today, warrantyHorizon);
@@ -112,6 +120,8 @@ public class DashboardService {
                 inRepairAssets,
                 retiredAssets,
                 totalEmployees,
+                activeEmployees,
+                openOffboardings,
                 activeLicenses,
                 expiringLicensesCount,
                 expiringWarrantiesCount,

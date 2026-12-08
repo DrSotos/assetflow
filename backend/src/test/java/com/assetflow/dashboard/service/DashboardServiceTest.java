@@ -88,9 +88,13 @@ class DashboardServiceTest {
         maintenanceRead.setCode("MAINTENANCE_READ");
         Permission maintenanceReadAll = new Permission();
         maintenanceReadAll.setCode("MAINTENANCE_READ_ALL");
+        Permission employeeRead = new Permission();
+        employeeRead.setCode("EMPLOYEE_READ");
+        Permission offboardingQueue = new Permission();
+        offboardingQueue.setCode("OFFBOARDING_QUEUE");
         Role superAdminRole = new Role();
         superAdminRole.setName(RoleName.SUPER_ADMIN);
-        superAdminRole.setPermissions(Set.of(auditRead, maintenanceRead, maintenanceReadAll));
+        superAdminRole.setPermissions(Set.of(auditRead, maintenanceRead, maintenanceReadAll, employeeRead, offboardingQueue));
 
         User saUser = new User();
         saUser.setId(UUID.randomUUID());
@@ -143,6 +147,9 @@ class DashboardServiceTest {
         assertThat(overview.totalAssets()).isEqualTo(20L);
         assertThat(overview.availableAssets()).isEqualTo(8L);
         assertThat(overview.pendingMaintenanceRequests()).isEqualTo(3L);
+        assertThat(overview.totalEmployees()).isEqualTo(15L);
+        assertThat(overview.activeEmployees()).isZero();
+        assertThat(overview.openOffboardings()).isZero();
         assertThat(overview.recentSystemActivities()).hasSize(1);
     }
 

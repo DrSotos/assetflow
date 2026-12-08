@@ -4,7 +4,9 @@ import com.assetflow.assignment.entity.AssignmentStatus;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.auth.repository.RefreshTokenRepository;
+import com.assetflow.common.dto.PageResponse;
 import com.assetflow.config.BusinessDate;
+import com.assetflow.employee.entity.DepartureType;
 import com.assetflow.employee.entity.Employee;
 import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.employee.entity.Offboarding;
@@ -16,8 +18,10 @@ import com.assetflow.exception.ResourceNotFoundException;
 import com.assetflow.license.entity.LicenseAssignmentStatus;
 import com.assetflow.license.repository.LicenseAssignmentRepository;
 import com.assetflow.security.UserPrincipal;
+import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,25 +47,39 @@ public class OffboardingService {
 
     public record Item(UUID id, UUID resourceId, String label) {}
     public record Account(String username, boolean enabled) {}
+    public enum Status { SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED }
     public record Checklist(UUID employeeId, String employeeName, UUID id, LocalDate departureDate,
-                            LocalDate businessDate, Instant cutoffAt, Instant cancelledAt, Instant completedAt,
+                            Status status, DepartureType departureType, String notes,
+                            boolean departureDetailsSupported, LocalDate businessDate,
+                            Instant cutoffAt, Instant cancelledAt, Instant completedAt,
                             Account account, List<Item> equipment, List<Item> licenses) {}
+    public record HistoryEntry(UUID id, UUID employeeId, String employeeName, LocalDate departureDate,
+                               Status status, Instant closedAt, DepartureType departureType, String notes) {}
 
     @Transactional(readOnly = true)
     public Checklist review(UUID employeeId, UserPrincipal actor) {
         Employee employee = employees.findById(employeeId)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
         return checklist(employee, offboardings.findFirstByEmployeeIdOrderByCreatedAtDesc(employeeId).orElse(null),
-                actor.hasPermission("OFFBOARDING_MANAGE"));
+                actor.hasPermission("OFFBOARDING_MANAGE"), canReadHrDetails(actor));
     }
 
     @Transactional(readOnly = true)
     public List<Checklist> queue() {
-        return offboardings.findOpen().stream().map(o -> checklist(o.getEmployee(), o, false)).toList();
+        return offboardings.findOpen().stream().map(o -> checklist(o.getEmployee(), o, false, false)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<HistoryEntry> history(UUID employeeId, Pageable pageable, UserPrincipal actor) {
+        boolean privateDetails = canReadHrDetails(actor);
+        return PageResponse.from(offboardings.findHistory(employeeId, pageable), o ->
+                new HistoryEntry(o.getId(), o.getEmployee().getId(), o.getEmployee().getFullName(), o.getDepartureDate(),
+                        status(o), o.getCancelledAt() != null ? o.getCancelledAt() : o.getCompletedAt(),
+                        privateDetails ? o.getDepartureType() : null, privateDetails ? o.getDepartureNotes() : null));
     }
 
     @Transactional
-    public Checklist start(UUID employeeId, LocalDate date, UserPrincipal actor, String ip) {
+    public Checklist start(UUID employeeId, LocalDate date, DepartureType type, String notes, UserPrincipal actor, String ip) {
         Employee employee = lockEmployee(employeeId);
         if (employee.getEmploymentStatus() == EmploymentStatus.INACTIVE) {
             throw new BusinessRuleException("Only current employees can start offboarding");
@@ -76,12 +94,14 @@ public class OffboardingService {
         Offboarding offboarding = new Offboarding();
         offboarding.setEmployee(employee);
         offboarding.setDepartureDate(date);
+        offboarding.setDepartureType(type);
+        offboarding.setDepartureNotes(notes == null || notes.isBlank() ? null : notes.strip());
         offboarding.setCreatedAt(Instant.now());
         offboardings.save(offboarding);
         record(offboarding, actor, "OFFBOARDING_STARTED", "Scheduled employee offboarding", null,
                 Map.of("departureDate", date.toString()), ip);
         advance(offboarding);
-        return checklist(employee, offboarding, true);
+        return checklist(employee, offboarding, true, canReadHrDetails(actor));
     }
 
     @Transactional
@@ -96,7 +116,7 @@ public class OffboardingService {
         offboarding.setCancelledAt(Instant.now());
         record(offboarding, actor, "OFFBOARDING_CANCELLED", "Cancelled employee offboarding",
                 Map.of("status", "SCHEDULED"), Map.of("status", "CANCELLED"), ip);
-        return checklist(employee, offboarding, true);
+        return checklist(employee, offboarding, true, canReadHrDetails(actor));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -144,7 +164,7 @@ public class OffboardingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
     }
 
-    private Checklist checklist(Employee employee, Offboarding offboarding, boolean showAccount) {
+    private Checklist checklist(Employee employee, Offboarding offboarding, boolean showAccount, boolean privateDetails) {
         UUID id = employee.getId();
         Account account = showAccount ? users.findByEmployeeId(id)
                 .map(user -> new Account(user.getUsername(), user.isEnabled())).orElse(null) : null;
@@ -155,10 +175,24 @@ public class OffboardingService {
                 .map(a -> new Item(a.getId(), a.getLicense().getId(), a.getLicense().getSoftwareName()))
                 .toList();
         return new Checklist(id, employee.getFullName(), offboarding == null ? null : offboarding.getId(),
-                offboarding == null ? null : offboarding.getDepartureDate(), businessDate.today(),
+                offboarding == null ? null : offboarding.getDepartureDate(), status(offboarding),
+                privateDetails && offboarding != null ? offboarding.getDepartureType() : null,
+                privateDetails && offboarding != null ? offboarding.getDepartureNotes() : null,
+                true, businessDate.today(),
                 offboarding == null ? null : offboarding.getCutoffAt(),
                 offboarding == null ? null : offboarding.getCancelledAt(),
                 offboarding == null ? null : offboarding.getCompletedAt(), account, equipment, licenses);
+    }
+
+    private static Status status(Offboarding row) {
+        if (row == null) return null;
+        if (row.getCancelledAt() != null) return Status.CANCELLED;
+        if (row.getCompletedAt() != null) return Status.COMPLETED;
+        return row.getCutoffAt() != null ? Status.IN_PROGRESS : Status.SCHEDULED;
+    }
+
+    private static boolean canReadHrDetails(UserPrincipal actor) {
+        return actor.hasRole(RoleName.HR_MANAGER) || actor.hasRole(RoleName.SUPER_ADMIN);
     }
 
     private void record(Offboarding o, UserPrincipal actor, String action, String description,

@@ -64,11 +64,15 @@ public class EmployeeService {
             UUID departmentId,
             EmploymentStatus status,
             boolean assignable,
+            boolean openOffboarding,
             Pageable pageable
     ) {
         var filters = EmployeeSpecifications.withFilters(search, departmentId, status);
         if (assignable) {
             filters = filters.and(departureAccess.eligibleEmployees());
+        }
+        if (openOffboarding) {
+            filters = filters.and(EmployeeSpecifications.openOffboarding());
         }
         Page<Employee> page = employeeRepository.findAll(filters, pageable);
 

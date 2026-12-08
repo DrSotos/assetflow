@@ -36,6 +36,17 @@ test('organization changes, user administration and audit records are saved', as
   await expect(locationRow).toContainText('QA Building');
 
   await navigate(page, 'Settings');
+  const token = await page.evaluate(() => localStorage.getItem('assetflow_access_token'));
+  const headers = { Authorization: `Bearer ${token}` };
+  const departmentList = await page.request.get('/api/v1/departments', { headers, params: { search: department } });
+  expect(departmentList.ok()).toBe(true);
+  const departmentId = (await departmentList.json()).content[0].id;
+  const fixture = await page.request.post('/api/v1/employees', {
+    headers, data: { employeeCode: `LINK-${id}`, firstName: 'Linked', lastName: `Fixture-${id}`,
+      workEmail: `link-${id}@example.test`, departmentId, jobTitle: 'QA', hireDate: '2025-01-15' },
+  });
+  expect(fixture.status()).toBe(201);
+  const employee = await fixture.json();
   await button(page, 'Change password').click();
   await expect(field(page, 'Current password')).toHaveAttribute('autocomplete', 'current-password');
   await expect(field(page, 'New password')).toHaveAttribute('autocomplete', 'new-password');
@@ -45,14 +56,31 @@ test('organization changes, user administration and audit records are saved', as
   await field(page, 'Username').fill(username);
   await field(page, 'Initial password').fill('QATestInitial!2026');
   await field(page, 'Email').fill(`${username}@example.test`);
+  await dialog(page).getByLabel('Search linked employee options').fill(employee.employeeCode);
+  await chooseMatchingOption(page, 'Linked employee', new RegExp(employee.employeeCode));
   const employeeRole = dialog(page).getByRole('group', { name: 'Roles' }).getByRole('checkbox', { name: 'Employee', exact: true });
   await employeeRole.press('Space');
   await expect(employeeRole).toBeChecked();
+  await expect(field(page, 'Linked employee')).toHaveValue(employee.id);
+  await expect(field(page, 'Linked employee').locator('option:checked')).toHaveText(new RegExp(employee.employeeCode));
   expect(await dialog(page).locator('label[for]').evaluateAll(labels => labels.every(label => (label as HTMLLabelElement).control !== null))).toBe(true);
   await submitDialog(page);
   await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(employeeRole).toBeChecked();
+  await expect(field(page, 'Linked employee')).toBeEnabled();
+  await expect(field(page, 'Linked employee')).toHaveValue(employee.id);
+  await expect(field(page, 'Linked employee').locator('option:checked')).toHaveText(new RegExp(employee.employeeCode));
   expect(await dialog(page).locator('label[for]').evaluateAll(labels => labels.every(label => (label as HTMLLabelElement).control !== null))).toBe(true);
+  await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await button(page, 'Add user').click();
+  const eligibleSearch = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/users/linkable-employees' && url.searchParams.get('search') === employee.employeeCode;
+  });
+  await dialog(page).getByLabel('Search linked employee options').fill(employee.employeeCode);
+  expect((await eligibleSearch).ok()).toBe(true);
+  await expect(field(page, 'Linked employee')).toBeEnabled();
+  await expect(field(page, 'Linked employee').locator(`option[value="${employee.id}"]`)).toHaveCount(0);
   await dialog(page).getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('row').filter({ hasText: username }).getByRole('button', { name: 'Reset password' }).click();
   await field(page, 'New password').fill('QATestReset!2026');

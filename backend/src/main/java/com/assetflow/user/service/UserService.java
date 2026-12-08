@@ -4,6 +4,7 @@ import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.auth.repository.RefreshTokenRepository;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.repository.EmployeeSpecifications;
 import com.assetflow.employee.service.DepartureAccess;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.exception.ConflictException;
@@ -43,6 +44,7 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+    public record EmployeeOption(UUID id, String label) {}
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -65,6 +67,19 @@ public class UserService {
         User user = userRepository.findWithRolesAndPermissionsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", id));
         return userMapper.toResponse(user);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<EmployeeOption> findLinkableEmployees(String search, UUID currentUserId, Pageable pageable) {
+        var filters = EmployeeSpecifications.withFilters(search, null, null).and((employee, query, cb) -> {
+            var links = query.subquery(UUID.class);
+            var user = links.from(User.class);
+            var elsewhere = currentUserId == null ? cb.conjunction() : cb.notEqual(user.get("id"), currentUserId);
+            links.select(user.get("id")).where(cb.equal(user.get("employeeId"), employee.get("id")), elsewhere);
+            return cb.not(cb.exists(links));
+        });
+        return PageResponse.from(employeeRepository.findAll(filters, pageable),
+                e -> new EmployeeOption(e.getId(), e.getFullName() + " · " + e.getEmployeeCode()));
     }
 
     @Transactional

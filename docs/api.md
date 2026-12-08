@@ -21,14 +21,14 @@ Use the latest refresh token with `POST /api/v1/auth/refresh` to receive a new t
 | `/assets`, `/asset-categories` | Inventory, category lookup, status changes, history and CSV export |
 | `/employees`, `/departments`, `/locations` | Employee records and organization data |
 | `/assignments` | Active, overdue and historical assignments, issue, transfer, return and due-date extensions |
-| `/offboarding`, `/employees/{id}/offboarding` | IT checklist queue, review, schedule and cancellation before the departure date |
+| `/offboarding`, `/offboarding/history`, `/employees/{id}/offboarding` | Open IT queue, completed and canceled departures, employee review, scheduling and cancellation before the departure date |
 | `/requests` | Employee problem reports and equipment or software requests, triage and fulfillment |
 | `/maintenance` | Create, update and complete maintenance requests |
 | `/licenses` | License details, expiring licenses, seat allocations and revocation |
 | `/dashboard`, `/reports` | Operational counts, summaries and CSV reports |
 | `/notifications` | List notifications, unread count and mark as read |
 | `/audit-logs` | Filter and inspect recorded audit events |
-| `/users`, `/roles`, `/permissions` | User account administration and role definitions |
+| `/users`, `/roles`, `/permissions` | User account administration, eligible employee lookup and role definitions |
 
 Paged responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. List routes accept zero-based pages and route-specific filters. Check Swagger for the supported parameters.
 

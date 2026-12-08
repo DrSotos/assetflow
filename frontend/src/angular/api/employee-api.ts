@@ -18,7 +18,8 @@ export interface EmployeePayload {
 
 export function createEmployeeService(client: ApiClient) {
   return {
-    list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | ''; assignable?: boolean }) =>
+    list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | '';
+      assignable?: boolean; openOffboarding?: boolean }) =>
       client
         .get<PageResponse<EmployeeResponse>>('/employees', { params: cleanParams(params) })
         .then((r) => r.data),

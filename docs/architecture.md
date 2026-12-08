@@ -13,7 +13,7 @@ flowchart LR
     Flyway["Flyway migrations"] --> DB
 ```
 
-The browser uses TanStack Query for API state. Spring Security checks permissions and the relevant service checks ownership where employees can view their own resources. License keys are stored encrypted and decrypted only for callers with `LICENSE_VIEW_KEY`. The API stores hashes for opaque refresh tokens and rotates them transactionally.
+The Angular SPA uses the router for page access and navigation, Angular signals for session and workspace state, and typed services built on Angular `HttpClient` for REST requests. Successful mutations invalidate the current workspace view, and selected operational pages poll for changes. The HTTP client coordinates refresh requests and uses Web Locks across tabs where supported. Spring Security checks permissions and the relevant service checks ownership where employees can view their own resources. License keys are stored encrypted and decrypted only for callers with `LICENSE_VIEW_KEY`. The API stores hashes for opaque refresh tokens and rotates them transactionally.
 
 ## Entity relationships
 
@@ -57,4 +57,18 @@ erDiagram
 | Overdue returns | An active assignment becomes overdue after its expected return date in the business timezone. IT can extend the due date. Each overdue assignment and due date produces one reminder per recipient. |
 | Audit and notifications | Business events record audit entries. Notifications are scoped to their recipient. |
 
-The five seeded roles are `SUPER_ADMIN`, `IT_ADMIN`, `IT_TECHNICIAN`, `HR_MANAGER` and `EMPLOYEE`. Flyway migrations define role permissions. The API also enforces ownership of self-service requests and scopes technician access to assigned maintenance. User-account administration is restricted to super admins.
+## Roles and record scope
+
+The table describes the seeded roles for the workflows below. Users with multiple roles receive their combined permissions. Spring Security and service-level record checks remain authoritative.
+
+| Role | Screens and record scope | Actions |
+| --- | --- | --- |
+| Super Admin | Employee directory, all offboardings including private HR details, maintenance, assignment and license records, Users and Audit Log | Edit employee and leave details, schedule and cancel departures, resolve IT obligations, manage maintenance and accounts, and review audit events |
+| HR Manager | Employee directory, profiles and departure history with private HR details, read-only equipment and license context | Edit employee and leave details, schedule and cancel departures |
+| IT Admin | Employee directory, operational queue and history without private HR details, assignment and license records, and all maintenance records | Edit employee details, triage IT requests, assign, transfer, return and revoke resources, and manage maintenance |
+| IT Technician | Shared dashboard, equipment and employee directory, assignment records, and maintenance records assigned to that technician | Report maintenance and update the progress of assigned tickets |
+| Employee | My equipment, own profile, own assignments, own license allocations and own IT requests | Report problems with assigned equipment and request equipment or software |
+
+Offboarding records are scheduled, in progress after effective-date cutoff, completed once all IT obligations are resolved, or canceled before the departure date. Future departures with no obligations remain open. A due departure with no obligations moves directly to Completed / History. Private departure type and notes are limited to HR managers and super admins in offboarding views. Employee search, CSV exports and workflow audit events do not include those fields. Historical rows with no type show “Not recorded.”
+
+The dashboard counts all employee records under Total employees and uses the `ACTIVE` employment status for Active employees. Offboarding in progress counts open records, including scheduled departures. Each card links to the list using the corresponding filter and follows the same permission requirements.

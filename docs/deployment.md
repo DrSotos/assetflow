@@ -64,6 +64,8 @@ The checked-in Blueprint selects free plans. For deployment planning, check the 
 
 Authentication rate limits are currently scoped to each API process. A multi-instance deployment needs a shared rate-limit policy.
 
+On Render, a successful readiness response includes the deployed Git branch and SHA in the `X-AssetFlow-Branch` and `X-AssetFlow-Commit` headers when Render supplies those values.
+
 ## Scheduled employee operations
 
 Set `ASSETFLOW_BUSINESS_TIME_ZONE` to an IANA zone such as `Europe/Athens` when the organization uses a local business date. The default is `UTC`. Employee departures and overdue returns use this setting.
