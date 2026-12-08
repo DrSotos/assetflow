@@ -11,10 +11,25 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface ItRequestRepository extends JpaRepository<ItRequest, UUID>, JpaSpecificationExecutor<ItRequest> {
+    interface DemandCount {
+        ItRequest.Kind getKind();
+        ItRequest.Status getStatus();
+        long getTotal();
+    }
+
+    @Query("""
+            SELECT r.kind AS kind, r.status AS status, COUNT(r) AS total FROM ItRequest r
+            WHERE r.kind IN ('EQUIPMENT', 'SOFTWARE') AND r.status IN ('PENDING', 'APPROVED')
+              AND r.employee.department.id = COALESCE(:department, r.employee.department.id)
+            GROUP BY r.kind, r.status
+            """)
+    List<DemandCount> countPlanningDemand(UUID department);
+
     @Override
     @EntityGraph(attributePaths = {"employee", "asset", "maintenance", "equipmentAssignment.asset", "licenseAssignment.license"})
     Page<ItRequest> findAll(Specification<ItRequest> filters, Pageable pageable);

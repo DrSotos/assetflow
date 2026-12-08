@@ -6,7 +6,10 @@ import { GlobalSearchComponent } from './global-search';
 import { IconComponent } from './icons';
 import { Workspace } from './workspace';
 
-interface NavigationItem { to: string; label: string; icon: string; permission?: string; employee?: boolean }
+import { planningRoles } from './api/planning-api';
+import type { RoleName } from '@/types/api';
+
+interface NavigationItem { to: string; label: string; icon: string; permission?: string; employee?: boolean; roles?: RoleName[] }
 const groups: { label: string; items: NavigationItem[] }[] = [
   { label: 'Workspace', items: [
     { to: '/dashboard', label: 'Dashboard', icon: 'dashboard', permission: 'DASHBOARD_READ' },
@@ -25,6 +28,7 @@ const groups: { label: string; items: NavigationItem[] }[] = [
   ] },
   { label: 'Administration', items: [
     { to: '/reports', label: 'Reports', icon: 'chart', permission: 'REPORT_READ' },
+    { to: '/resource-planning', label: 'Resource planning', icon: 'chart', roles: planningRoles },
     { to: '/audit', label: 'Audit log', icon: 'history', permission: 'AUDIT_READ' },
     { to: '/settings', label: 'Settings', icon: 'settings' },
   ] },
@@ -44,8 +48,10 @@ export class ShellComponent {
   readonly unread = signal(0);
   readonly menuClose = viewChild<ElementRef<HTMLButtonElement>>('menuClose');
   readonly menuToggle = viewChild<ElementRef<HTMLButtonElement>>('menuToggle');
-  readonly navigation = computed(() => groups.map(group => ({ ...group, items: group.items.filter(item => item.employee
-    ? this.session.role('EMPLOYEE') : !item.permission || this.session.has(item.permission)) })).filter(group => group.items.length));
+  readonly navigation = computed(() => groups.map(group => ({ ...group, items: group.items.filter(item => {
+    if (item.roles && !item.roles.some(role => this.session.role(role))) return false;
+    return item.employee ? this.session.role('EMPLOYEE') : !item.permission || this.session.has(item.permission);
+  }) })).filter(group => group.items.length));
   readonly canSearch = computed(() => ['ASSET_READ', 'EMPLOYEE_READ', 'LICENSE_READ'].some(permission => this.session.has(permission)));
   private readonly destroy = inject(DestroyRef);
   private alive = true;

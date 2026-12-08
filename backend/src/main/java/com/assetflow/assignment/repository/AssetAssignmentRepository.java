@@ -63,6 +63,18 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
     boolean existsByAssetId(UUID assetId);
 
     @Query("""
+            SELECT a FROM AssetAssignment a JOIN FETCH a.asset asset JOIN FETCH a.employee e
+            WHERE a.status = 'ACTIVE' AND asset.status = 'ASSIGNED'
+              AND e.department.id = COALESCE(:department, e.department.id)
+              AND (a.expectedReturnDate BETWEEN :from AND :to OR EXISTS (
+                  SELECT o.id FROM Offboarding o
+                  WHERE o.employee.id = e.id AND o.cancelledAt IS NULL AND o.completedAt IS NULL
+                    AND o.departureDate BETWEEN :from AND :to
+              ))
+            """)
+    List<AssetAssignment> findPlanningReturns(UUID department, LocalDate from, LocalDate to);
+
+    @Query("""
             SELECT FUNCTION('TO_CHAR', a.assignmentDate, 'YYYY-MM') AS month, COUNT(a)
             FROM AssetAssignment a
             WHERE a.assignmentDate >= :fromDate

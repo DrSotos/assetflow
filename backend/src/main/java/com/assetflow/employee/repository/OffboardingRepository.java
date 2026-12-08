@@ -43,6 +43,15 @@ public interface OffboardingRepository extends JpaRepository<Offboarding, UUID> 
             """)
     List<Offboarding> findOpen();
 
+    @Query("""
+            SELECT o FROM Offboarding o JOIN FETCH o.employee e
+            WHERE o.cancelledAt IS NULL AND o.completedAt IS NULL
+              AND o.departureDate BETWEEN :from AND :to
+              AND e.department.id = COALESCE(:department, e.department.id)
+            ORDER BY o.departureDate, o.id
+            """)
+    List<Offboarding> findOpenInRange(UUID department, LocalDate from, LocalDate to);
+
     @Query(value = """
             SELECT o FROM Offboarding o JOIN FETCH o.employee
             WHERE (o.cancelledAt IS NOT NULL OR o.completedAt IS NOT NULL)

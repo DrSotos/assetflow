@@ -19,6 +19,9 @@ test('workspace keeps role-specific workflows and global search available', asyn
   await expect(button(page, 'Start offboarding')).toHaveCount(0);
 
   const profile = page.url();
+  await page.goto('/resource-planning');
+  await expect(heading(page, 'Available now')).toBeVisible();
+  await expect(heading(page, 'Scheduled departures')).toHaveCount(0);
   await button(page, 'Sign out').click();
   await expect(heading(page, 'Sign in')).toBeVisible();
   await page.goto(profile);
@@ -28,6 +31,9 @@ test('workspace keeps role-specific workflows and global search available', asyn
   await page.goto('/assignments');
   await expect(heading(page, 'Assignments')).toBeVisible();
   await expect(button(page, 'Assign equipment')).toHaveCount(0);
+  await page.goto('/resource-planning');
+  await expect(heading(page, 'Scheduled departures')).toBeVisible();
+  await expect(heading(page, 'Available now')).toHaveCount(0);
 
   await button(page, 'Sign out').click();
   await expect(heading(page, 'Sign in')).toBeVisible();
@@ -38,5 +44,7 @@ test('workspace keeps role-specific workflows and global search available', asyn
   await expect(button(page, 'Complete repair')).toBeVisible();
   await expect(button(page, 'Edit issue')).toHaveCount(0);
   await page.goto('/offboarding');
+  await expect(heading(page, 'Access restricted')).toBeVisible();
+  await page.goto('/resource-planning');
   await expect(heading(page, 'Access restricted')).toBeVisible();
 });

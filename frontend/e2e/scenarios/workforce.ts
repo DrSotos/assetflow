@@ -56,5 +56,47 @@ test('workforce dashboard follows an employee returning from leave in another ta
     await expect(page.getByText(new RegExp(` · ${updated.totalEmployees} records$`))).toBeVisible();
     await page.goto('/employees');
     await expect(page.getByLabel('Workforce view')).toHaveValue('CURRENT');
+
+    await page.goto('/resource-planning');
+    await expect(heading(page, 'Resource planning')).toBeVisible();
+    const from = page.getByLabel('Forecast from');
+    const through = page.getByLabel('Forecast through');
+    const start = await from.inputValue();
+    const day = (offset: number) => new Date(Date.parse(start) + offset * 86_400_000).toISOString().slice(0, 10);
+    const category = await page.request.get('/api/v1/asset-categories', { headers });
+    const laptopCategory = (await category.json()).find((item: { code: string }) => item.code === 'LAPTOP');
+    const assetTag = `PLAN-${suffix.toUpperCase()}`;
+    const asset = await page.request.post('/api/v1/assets', {
+      headers, data: { assetTag, name: 'Planning fixture laptop', categoryId: laptopCategory.id,
+        manufacturer: 'Fixture', model: 'QA', condition: 'GOOD' },
+    });
+    expect(asset.status()).toBe(201);
+    const assigned = await page.request.post('/api/v1/assignments', {
+      headers, data: { assetId: (await asset.json()).id, employeeId: employee.id, expectedReturnDate: day(5) },
+    });
+    expect(assigned.status()).toBe(201);
+    await page.reload();
+    const release = page.getByText(assetTag + ' · Planning fixture laptop', { exact: true });
+    await expect(release).toBeVisible();
+
+    for (const width of [360, 820, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      await expect(heading(page, 'Workforce today')).toBeVisible();
+      await expect(heading(page, 'Requested but unfulfilled')).toBeVisible();
+    }
+
+    await page.getByLabel('Departments', { exact: true }).selectOption(departmentId);
+    await expect(page).toHaveURL(new RegExp(`departmentId=${departmentId}`));
+    await expect(page.getByText('The shared stock pool is shown under all departments.')).toBeVisible();
+    await expect(release).toBeVisible();
+    await through.fill(day(2));
+    await button(page, 'Apply dates').focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`to=${day(2)}`));
+    await expect(release).toHaveCount(0);
+    await page.reload();
+    await expect(through).toHaveValue(day(2));
   } finally { await profile.close(); }
 });

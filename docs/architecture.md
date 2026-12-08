@@ -71,4 +71,12 @@ The table describes the seeded roles for the workflows below. Users with multipl
 
 Offboarding records are scheduled, in progress after effective-date cutoff, completed once all IT obligations are resolved, or canceled before the departure date. Future departures with no obligations remain open. A due departure with no obligations moves directly to Completed / History. Private departure type and notes are limited to HR managers and super admins in offboarding views. Employee search, CSV exports and workflow audit events do not include those fields. Historical rows with no type show “Not recorded.”
 
-The dashboard counts all employee records under Total employees and uses the `ACTIVE` employment status for Active employees. Offboarding in progress counts open records, including scheduled departures. Each card links to the list using the corresponding filter and follows the same permission requirements.
+Current workforce is Active plus On leave. The corresponding dashboard cards and employee filters use the same effective business date. Inactive is an employment status, and a recorded departure date is shown when present. All records includes historical entries. Offboarding in progress counts open records, including scheduled departures. A person drops out of Current workforce on the effective departure date while IT obligations can remain open.
+
+## Resource planning
+
+The view combines a current snapshot with an inclusive date-window forecast. Super admins, HR managers, and IT admins can open it. HR sees workforce and scheduled departures, while IT sees the shared availability pool, expected releases, and pending or approved demand. Super admins can see both sections. No departure type or private notes are returned.
+
+The department filter scopes workforce, scheduled departures, forecast assignments and open demand by the employee's current department. Available equipment has no assigned department and software seats are shared, so the shared pool appears only under all departments. The date window filters dated forecasts and scheduled departures. It does not filter the current workforce, stock or unfulfilled demand.
+
+An eligible equipment assignment appears once on its earliest expected return or open offboarding date in the selected window. Equipment under repair is excluded from expected releases. Active software allocations with a dated open departure appear once if the license is still usable on that date. A forecast never changes stock. A recorded return or revocation removes the forecast and updates stock under the normal inventory rules. Future leave is outside this view because employee leave status has no recorded start or end date.

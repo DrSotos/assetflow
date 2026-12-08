@@ -15,6 +15,7 @@ import { createNotificationService } from './notification-api';
 import { createUserService } from './user-api';
 import { createOffboardingService } from './offboarding-api';
 import { createRequestService } from './request-api';
+import { createPlanningService } from './planning-api';
 
 @Injectable({ providedIn: 'root' })
 export class DomainApi {
@@ -35,4 +36,5 @@ export class DomainApi {
   readonly userService = createUserService(this.client);
   readonly offboardingService = createOffboardingService(this.client);
   readonly requestService = createRequestService(this.client);
+  readonly planningService = createPlanningService(this.client);
 }
