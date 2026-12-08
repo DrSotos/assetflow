@@ -925,12 +925,12 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
     await reportButton.focus();
     await phone.keyboard.press('Enter');
     await expect(field(phone, 'Assigned equipment')).toBeFocused();
-    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(assetTag));
+    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(asset.assetTag));
     await expectFit(phone);
     await phone.keyboard.press('Escape');
     await expect(reportButton).toBeFocused();
     await phone.keyboard.press('Enter');
-    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(assetTag));
+    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(asset.assetTag));
     const title = `Workflow problem ${id}`;
     await field(phone, 'Problem title').fill(title);
     await field(phone, 'Describe the problem').fill('Sometimes stops charging.');
