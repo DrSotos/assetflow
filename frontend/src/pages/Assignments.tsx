@@ -23,7 +23,7 @@ export function assignmentEditor(action: 'assign' | 'return' | 'transfer',
   const returnCondition: Field = { name: 'returnCondition', label: 'Return condition', items: options(assetConditions) };
 
   if (action === 'return' && row) return {
-    title: 'Return equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' '+chr(183)+' ')}`, label: 'Confirm return',
+    title: 'Return equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' · ')}`, label: 'Confirm return',
     fields: [{ name: 'actualReturnDate', label: 'Return date', type: 'date' }, { ...returnCondition, required: true }, returnNotes],
     submit: data => assignmentService.returnAsset(row.id, {
       actualReturnDate: optional(data, 'actualReturnDate') ?? undefined,
@@ -31,7 +31,7 @@ export function assignmentEditor(action: 'assign' | 'return' | 'transfer',
     }),
   };
   if (action === 'transfer' && row) return {
-    title: 'Transfer equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' '+chr(183)+' ')}`, label: 'Confirm transfer',
+    title: 'Transfer equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' · ')}`, label: 'Confirm transfer',
     fields: [employee, { name: 'transferDate', label: 'Transfer date', type: 'date' }, expected, returnCondition, returnNotes, assignmentsNotes],
     submit: data => assignmentService.transfer(row.id, {
       targetEmployeeId: read(data, 'targetEmployeeId'), transferDate: optional(data, 'transferDate') ?? undefined,

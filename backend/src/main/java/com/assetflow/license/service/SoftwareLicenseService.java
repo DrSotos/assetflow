@@ -69,10 +69,14 @@ public class SoftwareLicenseService {
             String search,
             LicenseStatus status,
             LicenseType licenseType,
+            boolean available,
             Pageable pageable
     ) {
-        Page<SoftwareLicense> page = licenseRepository.findAll(
-                SoftwareLicenseSpecifications.withFilters(search, status, licenseType), pageable);
+        var filters = SoftwareLicenseSpecifications.withFilters(search, status, licenseType);
+        if (available) {
+            filters = filters.and(SoftwareLicenseSpecifications.withAvailableSeats(LocalDate.now()));
+        }
+        Page<SoftwareLicense> page = licenseRepository.findAll(filters, pageable);
         // Never expose plaintext keys in list responses.
         return PageResponse.from(page, l -> licenseMapper.toResponse(l, false));
     }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { assetService, departmentService, employeeService, locationService, maintenanceService } from '@/services/domainServices';
+import { assetService, departmentService, employeeService, locationService, maintenanceService, licenseService } from '@/services/domainServices';
 import { extractErrorMessage } from '@/services/apiClient';
 import type { AssetStatus, PageResponse } from '@/types/api';
 import type { Field, Option } from './Records';
@@ -103,6 +103,10 @@ export function employeeLookup(active = false) {
   return (search: string, page: number) => employeeService.list({ search, page, status: active ? 'ACTIVE' : undefined })
     .then(result => display(result, row => `${row.fullName} · ${row.employeeCode}`));
 }
+
+export const availableLicenseLookup: LookupPage = (search, page) =>
+  licenseService.list({ search, page, available: true }).then(result =>
+    display(result, row => `${row.softwareName} (${row.availableSeats} available)`));
 
 export const departmentLookup: LookupPage = (search, page) => departmentService.list({ search, page }).then(result => display(result, row => row.name));
 export const locationLookup: LookupPage = (search, page) => locationService.list({ search, page }).then(result => display(result, row => row.name));

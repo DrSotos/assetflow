@@ -16,10 +16,10 @@ import java.util.UUID;
 
 public interface ItRequestRepository extends JpaRepository<ItRequest, UUID>, JpaSpecificationExecutor<ItRequest> {
     @Override
-    @EntityGraph(attributePaths = {"employee", "asset", "maintenance"})
+    @EntityGraph(attributePaths = {"employee", "asset", "maintenance", "equipmentAssignment.asset", "licenseAssignment.license"})
     Page<ItRequest> findAll(Specification<ItRequest> filters, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"employee", "asset", "maintenance"})
+    @EntityGraph(attributePaths = {"employee", "asset", "maintenance", "equipmentAssignment.asset", "licenseAssignment.license"})
     Optional<ItRequest> findWithDetailsById(UUID id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

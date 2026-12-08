@@ -13,7 +13,7 @@ import { employeeService, type EmployeePayload } from '@/services/domainServices
 import type { AssignmentResponse, EmployeeResponse, EmploymentStatus, LicenseAssignmentResponse } from '@/types/api';
 import { assignmentColumns } from './Assets';
 import { OffboardingProfile, useOffboarding } from './Offboarding';
-import { ReportProblemButton } from './Requests';
+import { ReportProblemButton, RequestResourceButton } from './Requests';
 
 const employeeColumns: Column<EmployeeResponse>[] = [
   { label: 'Employee', render: row => <><Link className="font-medium text-primary hover:underline" to={`/employees/${row.id}`}>{row.fullName}</Link><div className="text-xs text-muted-foreground">{row.employeeCode}</div></> },
@@ -106,7 +106,7 @@ function EmployeeProfile({ id, self }: { id: string; self: boolean }) {
   return <QueryContent query={employee}>{row => <div className="space-y-6">
     {!self && <Link className="text-sm text-primary hover:underline" to="/employees">← Back to employees</Link>}
     <PageHeader title={self ? 'My equipment' : row.fullName} description={self ? row.fullName : row.employeeCode}
-      actions={!self && <>
+      actions={self ? (auth.hasPermission('REQUEST_SUBMIT') && <RequestResourceButton />) : <>
         {auth.hasPermission('EMPLOYEE_EDIT') && <Button variant="outline" onClick={() => setAction('edit')}>Edit employee</Button>}
         {auth.hasPermission('EMPLOYEE_LEAVE') && (!offboarding.data?.departureDate || offboarding.data.cancelledAt
           || offboarding.data.departureDate > offboarding.data.businessDate)

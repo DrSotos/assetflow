@@ -1,6 +1,8 @@
 package com.assetflow.request.entity;
 
 import com.assetflow.asset.entity.Asset;
+import com.assetflow.assignment.entity.AssetAssignment;
+import com.assetflow.license.entity.LicenseAssignment;
 import com.assetflow.common.entity.BaseAuditableEntity;
 import com.assetflow.employee.entity.Employee;
 import com.assetflow.maintenance.entity.MaintenanceRecord;
@@ -13,8 +15,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ItRequest extends BaseAuditableEntity {
-    public enum Kind { PROBLEM }
-    public enum Status { PENDING, ACCEPTED, REJECTED }
+    public enum Kind { PROBLEM, EQUIPMENT, SOFTWARE }
+    public enum Status { PENDING, ACCEPTED, APPROVED, REJECTED, FULFILLED }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "employee_id")
@@ -36,6 +38,14 @@ public class ItRequest extends BaseAuditableEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "maintenance_id")
     private MaintenanceRecord maintenance;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "equipment_assignment_id")
+    private AssetAssignment equipmentAssignment;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "license_assignment_id")
+    private LicenseAssignment licenseAssignment;
 
     private String decisionReason;
 }

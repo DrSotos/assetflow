@@ -6,6 +6,7 @@ import com.assetflow.license.entity.SoftwareLicense;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +14,14 @@ import java.util.Locale;
 public final class SoftwareLicenseSpecifications {
 
     private SoftwareLicenseSpecifications() {
+    }
+
+    public static Specification<SoftwareLicense> withAvailableSeats(LocalDate today) {
+        return (root, query, cb) -> cb.and(
+                cb.equal(root.get("status"), LicenseStatus.ACTIVE),
+                cb.lt(root.get("allocatedSeats"), root.get("totalPurchasedSeats")),
+                cb.or(cb.isNull(root.get("expirationDate")),
+                        cb.greaterThanOrEqualTo(root.get("expirationDate"), today)));
     }
 
     public static Specification<SoftwareLicense> withFilters(

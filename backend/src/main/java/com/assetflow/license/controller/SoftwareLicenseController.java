@@ -52,9 +52,10 @@ public class SoftwareLicenseController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) LicenseStatus status,
             @RequestParam(required = false) LicenseType licenseType,
+            @RequestParam(defaultValue = "false") boolean available,
             @PageableDefault(size = 20, sort = "softwareName", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(licenseService.findAll(search, status, licenseType, pageable));
+        return ResponseEntity.ok(licenseService.findAll(search, status, licenseType, available, pageable));
     }
 
     @GetMapping("/expiring")

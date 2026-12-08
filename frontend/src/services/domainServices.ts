@@ -221,7 +221,7 @@ export const maintenanceService = {
 };
 
 export const licenseService = {
-  list: (params: { page?: number; size?: number; search?: string; status?: LicenseStatus | ''; licenseType?: LicenseType | '' }) =>
+  list: (params: { page?: number; size?: number; search?: string; status?: LicenseStatus | ''; licenseType?: LicenseType | ''; available?: boolean }) =>
     apiClient
       .get<PageResponse<SoftwareLicenseResponse>>('/licenses', { params: cleanParams(params) })
       .then((r) => r.data),
@@ -378,13 +378,14 @@ export const offboardingService = {
   cancel: (id: string, departureId: string) => apiClient.post(`/employees/${id}/offboarding/${departureId}/cancel`),
 };
 
-export type ItRequestStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export type ItRequestStatus = 'PENDING' | 'ACCEPTED' | 'APPROVED' | 'REJECTED' | 'FULFILLED';
+export type ResourceKind = 'EQUIPMENT' | 'SOFTWARE';
 
 export type ItRequest = {
   id: string;
   employeeId: string;
   employeeName: string;
-  kind: 'PROBLEM';
+  kind: 'PROBLEM' | ResourceKind;
   status: ItRequestStatus;
   title: string;
   description: string;
@@ -393,6 +394,7 @@ export type ItRequest = {
   maintenanceId?: string;
   maintenanceStatus?: MaintenanceStatus;
   decisionReason?: string;
+  fulfilledWith?: string;
   createdAt: string;
 };
 
@@ -402,6 +404,10 @@ export const requestService = {
   get: (id: string) => apiClient.get<ItRequest>(`/requests/${id}`).then(r => r.data),
   report: (payload: { assetId: string; title: string; description: string }) =>
     apiClient.post<ItRequest>('/requests/problems', payload).then(r => r.data),
+  resource: (payload: { kind: ResourceKind; title: string; description: string }) =>
+    apiClient.post<ItRequest>('/requests/resources', payload).then(r => r.data),
+  fulfill: (id: string, payload: { resourceId: string; expectedReturnDate?: string | null; notes?: string | null }) =>
+    apiClient.post<ItRequest>(`/requests/${id}/fulfill`, payload).then(r => r.data),
   decide: (id: string, accepted: boolean, reason?: string | null) =>
     apiClient.post<ItRequest>(`/requests/${id}/decision`, { accepted, reason }).then(r => r.data),
 };

@@ -1,16 +1,23 @@
 package com.assetflow.request.service;
 
 import com.assetflow.asset.repository.AssetRepository;
+import com.assetflow.assignment.dto.CreateAssignmentRequest;
 import com.assetflow.assignment.entity.AssignmentStatus;
+import com.assetflow.assignment.service.AssignmentService;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.common.dto.PageResponse;
+import com.assetflow.employee.entity.Employee;
 import com.assetflow.employee.entity.EmploymentStatus;
+import com.assetflow.employee.service.DepartureAccess;
 import com.assetflow.employee.repository.EmployeeRepository;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.exception.ConflictException;
 import com.assetflow.exception.ForbiddenException;
 import com.assetflow.exception.ResourceNotFoundException;
+import com.assetflow.license.dto.LicenseAllocateRequest;
+import com.assetflow.license.repository.LicenseAssignmentRepository;
+import com.assetflow.license.service.SoftwareLicenseService;
 import com.assetflow.maintenance.dto.MaintenanceCreateRequest;
 import com.assetflow.maintenance.entity.MaintenancePriority;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
@@ -30,6 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -42,6 +51,10 @@ public class ItRequestService {
     private final EmployeeRepository employees;
     private final AssetRepository assets;
     private final AssetAssignmentRepository assignments;
+    private final AssignmentService assignmentService;
+    private final LicenseAssignmentRepository allocations;
+    private final SoftwareLicenseService licenseService;
+    private final DepartureAccess departureAccess;
     private final MaintenanceService maintenanceService;
     private final MaintenanceRepository maintenance;
     private final NotificationService notifications;
@@ -49,7 +62,7 @@ public class ItRequestService {
 
     public record Response(UUID id, UUID employeeId, String employeeName, Kind kind, Status status, String title,
                            String description, UUID assetId, String assetTag, UUID maintenanceId,
-                           MaintenanceStatus maintenanceStatus, String decisionReason, Instant createdAt) {}
+                           MaintenanceStatus maintenanceStatus, String decisionReason, String fulfilledWith, Instant createdAt) {}
 
     @Transactional(readOnly = true)
     public PageResponse<Response> list(Status status, Pageable pageable, UserPrincipal actor) {
@@ -71,12 +84,8 @@ public class ItRequestService {
 
     @Transactional
     public Response report(UUID assetId, String title, String description, UserPrincipal actor, String ip) {
-        UUID employeeId = requireEmployeeId(actor);
-        var employee = employees.findByIdForUpdate(employeeId)
-                .orElseThrow(() -> new ForbiddenException("An active employee profile is required"));
-        if (employee.getEmploymentStatus() == EmploymentStatus.INACTIVE) {
-            throw new ForbiddenException("An active employee profile is required");
-        }
+        Employee employee = lockRequester(actor);
+        UUID employeeId = employee.getId();
         var asset = assets.findByIdForUpdate(assetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Assigned asset", assetId));
         var active = assignments.findByAssetIdAndStatus(assetId, AssignmentStatus.ACTIVE);
@@ -84,17 +93,34 @@ public class ItRequestService {
             throw new ResourceNotFoundException("Assigned asset", assetId);
         }
 
+        ItRequest request = newRequest(employee, Kind.PROBLEM, title, description);
+        request.setAsset(asset);
+        return submit(request, actor, ip);
+    }
+
+    @Transactional
+    public Response requestResource(Kind kind, String title, String description, UserPrincipal actor, String ip) {
+        if (kind == Kind.PROBLEM) {
+            throw new BusinessRuleException("Select equipment or software");
+        }
+        return submit(newRequest(lockRequester(actor), kind, title, description), actor, ip);
+    }
+
+    private ItRequest newRequest(Employee employee, Kind kind, String title, String description) {
         ItRequest request = new ItRequest();
         request.setEmployee(employee);
-        request.setKind(Kind.PROBLEM);
+        request.setKind(kind);
         request.setStatus(Status.PENDING);
         request.setTitle(title.strip());
         request.setDescription(description.strip());
-        request.setAsset(asset);
+        return request;
+    }
+
+    private Response submit(ItRequest request, UserPrincipal actor, String ip) {
         requests.save(request);
         record(request, null, actor, ip);
         notifications.notifyRoles(TRIAGE_ROLES, NotificationType.IT_REQUEST_SUBMITTED, "New IT request",
-                employee.getFullName() + " reported a problem with " + asset.getAssetTag(), "IT_REQUEST", request.getId(), null);
+                request.getEmployee().getFullName() + " submitted: " + request.getTitle(), "IT_REQUEST", request.getId(), null);
         return response(request);
     }
 
@@ -104,22 +130,69 @@ public class ItRequestService {
         if (request.getStatus() != Status.PENDING) {
             throw new ConflictException("This request has already been reviewed");
         }
-        if (accepted) {
+        boolean problemReport = request.getKind() == Kind.PROBLEM;
+        if ((!accepted || !problemReport) && (reason == null || reason.isBlank())) {
+            throw new BusinessRuleException("Enter a reason for this decision");
+        }
+        if (accepted && problemReport) {
             var ticket = maintenanceService.create(new MaintenanceCreateRequest(request.getAsset().getId(),
                     request.getTitle(), request.getDescription(), MaintenancePriority.MEDIUM,
                     null, null, null, null), actor, ip);
             request.setMaintenance(maintenance.getReferenceById(ticket.id()));
             request.setStatus(Status.ACCEPTED);
         } else {
-            if (reason == null || reason.isBlank()) {
-                throw new BusinessRuleException("Enter a reason for rejecting this report");
-            }
-            request.setStatus(Status.REJECTED);
+            request.setStatus(accepted ? Status.APPROVED : Status.REJECTED);
         }
         request.setDecisionReason(reason == null ? null : reason.strip());
         record(request, Status.PENDING, actor, ip);
         notifyEmployee(request);
         return response(request);
+    }
+
+    @Transactional
+    public Response fulfill(UUID id, UUID resourceId, LocalDate expectedReturnDate, String notes,
+                            UserPrincipal actor, String ip) {
+        ItRequest request = lock(id);
+        if (request.getStatus() != Status.APPROVED) {
+            throw new ConflictException("Only approved requests can be fulfilled");
+        }
+        UUID employeeId = request.getEmployee().getId();
+        switch (request.getKind()) {
+            case EQUIPMENT -> {
+                if (!actor.hasPermission("EQUIPMENT_ASSIGN")) {
+                    throw new ForbiddenException("You do not have permission to assign equipment");
+                }
+                var assignment = assignmentService.assign(new CreateAssignmentRequest(resourceId, employeeId, null,
+                        expectedReturnDate, notes), actor, ip);
+                request.setEquipmentAssignment(assignments.getReferenceById(assignment.id()));
+            }
+            case SOFTWARE -> {
+                if (!actor.hasPermission("LICENSE_ALLOCATE")) {
+                    throw new ForbiddenException("You do not have permission to allocate software");
+                }
+                if (expectedReturnDate != null) {
+                    throw new BusinessRuleException("Expected return date applies only to equipment");
+                }
+                var allocation = licenseService.assign(resourceId, new LicenseAllocateRequest(employeeId, notes), actor, ip);
+                request.setLicenseAssignment(allocations.getReferenceById(allocation.id()));
+            }
+            case PROBLEM -> throw new BusinessRuleException("Problem reports are resolved through maintenance");
+        }
+        request.setStatus(Status.FULFILLED);
+        record(request, Status.APPROVED, actor, ip);
+        notifyEmployee(request);
+        return response(request);
+    }
+
+    private Employee lockRequester(UserPrincipal actor) {
+        UUID employeeId = requireEmployeeId(actor);
+        Employee employee = employees.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new ForbiddenException("An active employee profile is required"));
+        departureAccess.requireEligible(employeeId);
+        if (employee.getEmploymentStatus() == EmploymentStatus.INACTIVE) {
+            throw new ForbiddenException("An active employee profile is required");
+        }
+        return employee;
     }
 
     private UUID requireEmployeeId(UserPrincipal actor) {
@@ -139,21 +212,32 @@ public class ItRequestService {
     }
 
     private void record(ItRequest request, Status previous, UserPrincipal actor, String ip) {
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("status", request.getStatus().name());
+        if (request.getDecisionReason() != null) after.put("reason", request.getDecisionReason());
+        if (request.getMaintenance() != null) after.put("maintenanceId", request.getMaintenance().getId());
+        if (request.getEquipmentAssignment() != null) after.put("assignmentId", request.getEquipmentAssignment().getId());
+        if (request.getLicenseAssignment() != null) after.put("allocationId", request.getLicenseAssignment().getId());
         audit.record(actor.getId(), actor.getUsername(),
                 previous == null ? "IT_REQUEST_SUBMITTED" : "IT_REQUEST_" + request.getStatus().name(),
                 "IT_REQUEST", request.getId(), request.getTitle(),
-                previous == null ? null : Map.of("status", previous.name()),
-                request.getDecisionReason() == null ? Map.of("status", request.getStatus().name())
-                        : Map.of("status", request.getStatus().name(), "reason", request.getDecisionReason()), ip);
+                previous == null ? null : Map.of("status", previous.name()), after, ip);
     }
 
     private Response response(ItRequest request) {
         var asset = request.getAsset();
         var ticket = request.getMaintenance();
+        String fulfilledWith = null;
+        if (request.getEquipmentAssignment() != null) {
+            var assignedAsset = request.getEquipmentAssignment().getAsset();
+            fulfilledWith = assignedAsset.getAssetTag() + " - " + assignedAsset.getName();
+        } else if (request.getLicenseAssignment() != null) {
+            fulfilledWith = request.getLicenseAssignment().getLicense().getSoftwareName();
+        }
         return new Response(request.getId(), request.getEmployee().getId(), request.getEmployee().getFullName(),
                 request.getKind(), request.getStatus(), request.getTitle(), request.getDescription(),
                 asset == null ? null : asset.getId(), asset == null ? null : asset.getAssetTag(),
                 ticket == null ? null : ticket.getId(), ticket == null ? null : ticket.getStatus(),
-                request.getDecisionReason(), request.getCreatedAt());
+                request.getDecisionReason(), fulfilledWith, request.getCreatedAt());
     }
 }
