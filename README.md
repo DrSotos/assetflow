@@ -33,7 +33,7 @@ Use `docker compose logs -f api` to follow API and migration logs. Use `docker c
 
 ## Develop locally
 
-The backend uses Java 21, Maven 3.9, Spring Boot, Spring Security, JPA, PostgreSQL and Flyway. The frontend uses Node.js 24, React, TypeScript, Vite, Tailwind CSS and TanStack Query. NGINX serves the compiled SPA and proxies the API in the Docker stack.
+The backend uses Java 21, Maven 3.9, Spring Boot, Spring Security, JPA, PostgreSQL and Flyway. The frontend uses Node.js 24, Angular 21, TypeScript 5.9 and Tailwind CSS. NGINX serves the compiled SPA and proxies the API in the Docker stack.
 
 For watch mode, start only PostgreSQL with `docker compose up -d --wait postgres` after copying `.env`. Run the following in separate terminals at the project root.
 
@@ -46,7 +46,7 @@ npm ci --prefix frontend
 npm run dev --prefix frontend
 ```
 
-Vite serves the frontend on [port 5173](http://localhost:5173) and proxies `/api` to Spring Boot on port 8080. For native development, export any overrides in the process environment. The bare Maven command does not load the Compose `.env` file. In PowerShell, use `npm.cmd` if script execution blocks `npm`.
+Angular CLI serves the frontend on [port 5173](http://localhost:5173) and proxies `/api` to Spring Boot on port 8080. For native development, export any overrides in the process environment. The bare Maven command does not load the Compose `.env` file. In PowerShell, use `npm.cmd` if script execution blocks `npm`.
 
 | Settings | Purpose |
 | --- | --- |

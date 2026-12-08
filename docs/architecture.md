@@ -1,10 +1,10 @@
 # Architecture and data model
 
-AssetFlow has a React SPA, one Spring Boot API and one PostgreSQL database. The API organizes code by business domain. Controllers validate request DTOs. Transactional services enforce state and authorization rules. Repositories handle persistence and mappers build response DTOs.
+AssetFlow has an Angular SPA, one Spring Boot API and one PostgreSQL database. The API organizes code by business domain. Controllers validate request DTOs. Transactional services enforce state and authorization rules. Repositories handle persistence and mappers build response DTOs.
 
 ```mermaid
 flowchart LR
-    Browser["Browser • React SPA"] --> Web["NGINX • static files and same-origin API proxy"]
+    Browser["Browser • Angular SPA"] --> Web["NGINX • static files and same-origin API proxy"]
     Web --> API["Spring Boot • REST controllers"]
     API --> Security["JWT authentication and permissions"]
     API --> Services["Transactional domain services"]

@@ -42,7 +42,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
         working-directory: frontend
-      - run: npm run test:angular
+      - run: npm test
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
@@ -57,6 +57,9 @@ jobs:
               exit 1
             fi
           done
+          curl --fail --silent --show-error http://127.0.0.1:3000/assets | grep -q '<assetflow-root'
+          curl --fail --silent --show-error http://127.0.0.1:3000/assignments/history | grep -q '<assetflow-root'
+          curl --fail --silent --show-error http://127.0.0.1:3000/runtime-config.js | grep -Fq '"/api/v1"'
       - name: Test the packaged frontend and API in Chromium
         id: browser_tests
         run: |

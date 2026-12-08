@@ -13,7 +13,7 @@
           "options": {
             "browser": "src/angular/main.ts",
             "index": "src/angular/index.html",
-            "tsConfig": "tsconfig.angular.json",
+            "tsConfig": "tsconfig.json",
             "styles": ["src/index.css"],
             "outputPath": "dist",
             "polyfills": ["zone.js"],
