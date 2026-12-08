@@ -8,6 +8,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.lang.Nullable;
 
 import java.util.Collection;
@@ -33,6 +34,14 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
     Optional<User> findByEmployeeId(UUID employeeId);
 
     List<User> findDistinctByEnabledTrueAndLockedFalseAndRolesNameIn(Collection<RoleName> roles);
+
+    @Query("""
+            SELECT u FROM User u WHERE u.enabled = true AND u.locked = false
+            AND EXISTS (SELECT r FROM u.roles r WHERE r.name = :role)
+            AND LOWER(u.username) LIKE LOWER(CONCAT('%', :search, '%'))
+            ORDER BY u.username
+            """)
+    Page<User> findTechnicians(RoleName role, String search, Pageable pageable);
 
     boolean existsByUsernameIgnoreCase(String username);
 

@@ -28,6 +28,7 @@ import com.assetflow.user.entity.Role;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -83,6 +84,7 @@ class EmployeeServiceTest {
         ReflectionTestUtils.invokeMethod(encryptionService, "init");
 
         employeeService = new EmployeeService(
+                org.mockito.Mockito.mock(DepartureAccess.class),
                 employeeRepository, departmentRepository, locationRepository,
                 assetRepository, assetAssignmentRepository, licenseAssignmentRepository,
                 softwareLicenseRepository, userRepository,

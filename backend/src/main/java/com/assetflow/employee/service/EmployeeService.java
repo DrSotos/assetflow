@@ -35,6 +35,7 @@ import com.assetflow.location.repository.LocationRepository;
 import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +53,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class EmployeeService {
+
+    private final DepartureAccess departureAccess;
 
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
@@ -140,7 +143,7 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeResponse update(UUID id, EmployeeRequest request, UserPrincipal actor, String clientIp) {
-        Employee employee = employeeRepository.findWithDetailsById(id)
+        Employee employee = employeeRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", id));
 
         String code = request.employeeCode().trim().toUpperCase(Locale.ROOT);
@@ -193,6 +196,7 @@ public class EmployeeService {
         Employee employee = employeeRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", id));
 
+        departureAccess.requireEligible(id);
         EmploymentStatus previousStatus = employee.getEmploymentStatus();
         EmploymentStatus targetStatus = request.status();
 

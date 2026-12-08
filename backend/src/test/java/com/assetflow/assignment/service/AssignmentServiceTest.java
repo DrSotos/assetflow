@@ -26,6 +26,7 @@ import com.assetflow.user.entity.Role;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -73,6 +74,7 @@ class AssignmentServiceTest {
     @BeforeEach
     void setUp() {
         assignmentService = new AssignmentService(
+                org.mockito.Mockito.mock(DepartureAccess.class),
                 assignmentRepository, assetRepository, employeeRepository,
                 maintenanceRepository, userRepository, new AssignmentMapper(),
                 auditLogService, notificationService

@@ -17,6 +17,7 @@ import com.assetflow.security.JwtService;
 import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -38,6 +39,7 @@ public class AuthenticationService {
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
+    private final DepartureAccess departureAccess;
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtService jwtService;
     private final PasswordEncoder passwordEncoder;
@@ -128,7 +130,7 @@ public class AuthenticationService {
             throw new UnauthorizedException("Refresh token has expired");
         }
 
-        if (!user.isEnabled() || user.isLocked()) {
+        if (!user.isEnabled() || user.isLocked() || departureAccess.isDue(user.getEmployeeId())) {
             refreshTokenRepository.revokeAllActiveByUserId(user.getId(), now);
             throw new UnauthorizedException("User account is disabled or locked");
         }

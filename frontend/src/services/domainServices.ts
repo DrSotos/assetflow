@@ -171,6 +171,8 @@ export const assignmentService = {
 };
 
 export const maintenanceService = {
+  technicians: (search: string, page: number) =>
+    apiClient.get<PageResponse<{ id: string; username: string }>>('/maintenance/technicians', { params: { search, page } }).then(r => r.data),
   getById: (id: string) => apiClient.get<MaintenanceResponse>(`/maintenance/${id}`).then((r) => r.data),
   list: (params: {
     page?: number;
@@ -341,6 +343,7 @@ export const userService = {
   ) => apiClient.put<UserResponse>(`/users/${id}`, payload).then((r) => r.data),
   resetPassword: (id: string, newPassword: string) =>
     apiClient.patch(`/users/${id}/password`, { newPassword }).then((r) => r.data),
+  getPermissions: () => apiClient.get<{ code: string; description: string }[]>('/permissions').then(r => r.data),
   getRoles: () => apiClient.get<RoleResponse[]>('/roles').then((r) => r.data),
 };
 
@@ -353,3 +356,24 @@ function cleanParams<T extends object>(obj: T): Record<string, unknown> {
   }
   return result;
 }
+
+export type OffboardingChecklist = {
+  employeeId: string;
+  employeeName: string;
+  id?: string;
+  departureDate?: string;
+  businessDate: string;
+  cutoffAt?: string;
+  cancelledAt?: string;
+  completedAt?: string;
+  account?: { username: string; enabled: boolean };
+  equipment: { id: string; resourceId: string; label: string }[];
+  licenses: { id: string; resourceId: string; label: string }[];
+};
+
+export const offboardingService = {
+  review: (id: string) => apiClient.get<OffboardingChecklist>(`/employees/${id}/offboarding`).then(r => r.data),
+  queue: () => apiClient.get<OffboardingChecklist[]>('/offboarding').then(r => r.data),
+  start: (id: string, departureDate: string) => apiClient.post(`/employees/${id}/offboarding`, { departureDate }),
+  cancel: (id: string, departureId: string) => apiClient.post(`/employees/${id}/offboarding/${departureId}/cancel`),
+};

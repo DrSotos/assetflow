@@ -4,6 +4,7 @@ import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.auth.repository.RefreshTokenRepository;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.exception.ConflictException;
 import com.assetflow.exception.ResourceNotFoundException;
@@ -45,6 +46,7 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final EmployeeRepository employeeRepository;
+    private final DepartureAccess departureAccess;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
@@ -83,6 +85,7 @@ public class UserService {
             }
         }
 
+        departureAccess.requireEligible(request.employeeId());
         Set<Role> resolvedRoles = resolveRoles(request.roles());
 
         User user = new User();
@@ -140,6 +143,10 @@ public class UserService {
             }
         }
 
+        if (!java.util.Objects.equals(request.employeeId(), user.getEmployeeId()) || request.enabled()) {
+            departureAccess.requireEligible(user.getEmployeeId());
+            departureAccess.requireEligible(request.employeeId());
+        }
         Map<String, Object> oldSnapshot = userAuditSnapshot(user);
         Set<Role> resolvedRoles = resolveRoles(request.roles());
 

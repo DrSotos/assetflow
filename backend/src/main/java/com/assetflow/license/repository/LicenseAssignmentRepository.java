@@ -22,6 +22,8 @@ public interface LicenseAssignmentRepository extends JpaRepository<LicenseAssign
     @EntityGraph(attributePaths = {"license"})
     List<LicenseAssignment> findByEmployeeIdAndStatus(UUID employeeId, LicenseAssignmentStatus status);
 
+    boolean existsByEmployeeIdAndStatus(UUID employeeId, LicenseAssignmentStatus status);
+
     boolean existsByLicenseIdAndEmployeeIdAndStatus(UUID licenseId, UUID employeeId, LicenseAssignmentStatus status);
 
     Optional<LicenseAssignment> findByLicenseIdAndEmployeeIdAndStatus(

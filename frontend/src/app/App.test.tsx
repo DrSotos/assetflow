@@ -10,7 +10,7 @@ import type { AssetResponse, AssignmentResponse, AuthResponse, EmployeeResponse,
 const account: AuthResponse = {
   accessToken: 'access', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 900,
   user: { id: 'user-id', username: 'operator', email: 'operator@example.test', employeeId: null, roles: ['IT_ADMIN'],
-    permissions: ['ASSET_READ', 'ASSIGNMENT_READ', 'ASSIGNMENT_WRITE', 'EMPLOYEE_READ'], lastLoginAt: null },
+    permissions: ['ASSET_READ', 'ASSIGNMENT_READ', 'EQUIPMENT_ASSIGN', 'EMPLOYEE_READ'], lastLoginAt: null },
 };
 
 function page<T>(...content: T[]): PageResponse<T> {

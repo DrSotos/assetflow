@@ -83,7 +83,7 @@ function LicenseRecord({ row }: { row: SoftwareLicenseResponse }) {
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor>();
   const [showKey, setShowKey] = useState(false);
-  const writable = hasPermission('LICENSE_WRITE');
+  const writable = hasPermission('LICENSE_ALLOCATE');
   const assignments = useQuery({ queryKey: ['license', row.id, 'allocations', page], queryFn: () => licenseService.getAssignments(row.id, page) });
   const columns: Column<LicenseAssignmentResponse>[] = [
     { label: 'Employee', render: allocation => hasPermission('EMPLOYEE_READ') ? <Link className="text-primary hover:underline" to={`/employees/${allocation.employeeId}`}>{allocation.employeeName}</Link> : allocation.employeeName },
@@ -105,9 +105,9 @@ function LicenseRecord({ row }: { row: SoftwareLicenseResponse }) {
   };
   return <div className="space-y-6">
     <Link className="text-sm text-primary hover:underline" to="/licenses">← Back to licenses</Link>
-    <PageHeader title={row.softwareName} description={row.softwareVendor} actions={writable && <>
-      <Button variant="outline" onClick={() => setEditor(licenseEditor(row))}>Edit license</Button>
-      {hasPermission('EMPLOYEE_READ') && row.status === 'ACTIVE' && row.availableSeats > 0 &&
+    <PageHeader title={row.softwareName} description={row.softwareVendor} actions={<>
+      {hasPermission('LICENSE_WRITE') && <Button variant="outline" onClick={() => setEditor(licenseEditor(row))}>Edit license</Button>}
+      {writable && hasPermission('EMPLOYEE_READ') && row.status === 'ACTIVE' && row.availableSeats > 0 &&
         <Button onClick={() => setEditor(allocate)}>Allocate seat</Button>}
     </>} />
     <Details entries={[

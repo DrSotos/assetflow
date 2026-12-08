@@ -28,6 +28,7 @@ import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AssignmentService {
+
+    private final DepartureAccess departureAccess;
 
     private static final List<MaintenanceStatus> ACTIVE_MAINTENANCE_STATUSES =
             List.of(MaintenanceStatus.REPORTED, MaintenanceStatus.IN_PROGRESS);
@@ -106,6 +109,7 @@ public class AssignmentService {
             throw new ConflictException("Asset already has an active assignment");
         }
 
+        departureAccess.requireEligible(employee.getId());
         if (employee.getEmploymentStatus() != EmploymentStatus.ACTIVE) {
             throw new BusinessRuleException("Assets can only be assigned to ACTIVE employees");
         }
@@ -204,6 +208,9 @@ public class AssignmentService {
                 clientIp
         );
 
+        departureAccess.recordChecklistAction(assignment.getEmployee().getId(), assignment.getId(),
+                "EQUIPMENT_RETURNED", actor, clientIp);
+
         notificationService.notifyRoles(
                 ADMIN_ROLES,
                 NotificationType.ASSET_RETURNED,
@@ -242,6 +249,7 @@ public class AssignmentService {
             throw new BusinessRuleException("Cannot transfer an asset undergoing active maintenance");
         }
 
+        departureAccess.requireEligible(targetEmployee.getId());
         if (targetEmployee.getEmploymentStatus() != EmploymentStatus.ACTIVE) {
             throw new BusinessRuleException("Assets can only be transferred to ACTIVE employees");
         }
@@ -300,6 +308,9 @@ public class AssignmentService {
                 Map.of("newEmployeeId", targetEmployee.getId().toString()),
                 clientIp
         );
+
+        departureAccess.recordChecklistAction(currentAssignment.getEmployee().getId(), currentAssignment.getId(),
+                "EQUIPMENT_TRANSFERRED", actor, clientIp);
 
         notificationService.notifyEmployeeIfLinked(
                 targetEmployee.getId(),

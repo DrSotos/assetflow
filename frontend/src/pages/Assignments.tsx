@@ -13,7 +13,8 @@ import { assignmentColumns } from './Assets';
 const lists = { active: 'listActive', history: 'listHistory', all: 'listAll' } as const;
 type List = keyof typeof lists;
 
-function assignmentEditor(action: 'assign' | 'return' | 'transfer', row?: AssignmentResponse): Editor {
+export function assignmentEditor(action: 'assign' | 'return' | 'transfer',
+  row?: Pick<AssignmentResponse, 'id' | 'assetName' | 'employeeId' | 'employeeName'> & { assetTag?: string }): Editor {
   const employee = lookupField(action === 'transfer' ? 'targetEmployeeId' : 'employeeId', action === 'transfer' ? 'New employee' : 'Employee',
     'active-employees', employeeLookup(true), { required: true, exclude: row?.employeeId, waitForOptions: true });
   const expected: Field = { name: 'expectedReturnDate', label: 'Expected return date', type: 'date' };
@@ -22,7 +23,7 @@ function assignmentEditor(action: 'assign' | 'return' | 'transfer', row?: Assign
   const returnCondition: Field = { name: 'returnCondition', label: 'Return condition', items: options(assetConditions) };
 
   if (action === 'return' && row) return {
-    title: 'Return equipment', message: `${row.assetTag} · ${row.assetName} · ${row.employeeName}`, label: 'Confirm return',
+    title: 'Return equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' '+chr(183)+' ')}`, label: 'Confirm return',
     fields: [{ name: 'actualReturnDate', label: 'Return date', type: 'date' }, { ...returnCondition, required: true }, returnNotes],
     submit: data => assignmentService.returnAsset(row.id, {
       actualReturnDate: optional(data, 'actualReturnDate') ?? undefined,
@@ -30,7 +31,7 @@ function assignmentEditor(action: 'assign' | 'return' | 'transfer', row?: Assign
     }),
   };
   if (action === 'transfer' && row) return {
-    title: 'Transfer equipment', message: `${row.assetTag} · ${row.assetName} · ${row.employeeName}`, label: 'Confirm transfer',
+    title: 'Transfer equipment', message: `${[row.assetTag, row.assetName, row.employeeName].filter(Boolean).join(' '+chr(183)+' ')}`, label: 'Confirm transfer',
     fields: [employee, { name: 'transferDate', label: 'Transfer date', type: 'date' }, expected, returnCondition, returnNotes, assignmentsNotes],
     submit: data => assignmentService.transfer(row.id, {
       targetEmployeeId: read(data, 'targetEmployeeId'), transferDate: optional(data, 'transferDate') ?? undefined,
@@ -60,7 +61,7 @@ export function Assignments({ history = false }: { history?: boolean }) {
   const [mode, setMode] = useState<List>(history ? 'history' : 'active');
   const [page, setPage] = useState(0);
   const [editor, setEditor] = useState<Editor>();
-  const writable = hasPermission('ASSIGNMENT_WRITE');
+  const writable = hasPermission('EQUIPMENT_ASSIGN');
   const query = useQuery({ queryKey: ['assignments', mode, page], queryFn: () => assignmentService[lists[mode]](page) });
   const columns = [...assignmentColumns];
   if (writable && mode !== 'history') columns.push({ label: 'Actions', render: row => row.status === 'ACTIVE' && <div className="flex flex-wrap gap-2">

@@ -53,6 +53,9 @@ class UserServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private com.assetflow.employee.service.DepartureAccess departureAccess;
+
     @InjectMocks
     private UserService userService;
 

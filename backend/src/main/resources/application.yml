@@ -69,6 +69,7 @@ springdoc:
     tags-sorter: alpha
 
 app:
+  business-time-zone: ${ASSETFLOW_BUSINESS_TIME_ZONE:UTC}
   jwt:
     secret: ${JWT_SECRET}
     access-expiration-ms: ${JWT_ACCESS_EXPIRATION_MS:900000}

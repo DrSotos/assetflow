@@ -38,6 +38,9 @@ public interface AssetAssignmentRepository extends JpaRepository<AssetAssignment
 
     boolean existsByAssetIdAndStatus(UUID assetId, AssignmentStatus status);
 
+    @EntityGraph(attributePaths = "asset")
+    List<AssetAssignment> findByEmployeeIdAndStatus(UUID employeeId, AssignmentStatus status);
+
     boolean existsByEmployeeIdAndStatus(UUID employeeId, AssignmentStatus status);
 
     boolean existsByAssetId(UUID assetId);

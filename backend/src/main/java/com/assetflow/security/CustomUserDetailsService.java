@@ -1,5 +1,6 @@
 package com.assetflow.security;
 
+import com.assetflow.employee.service.DepartureAccess;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import java.util.UUID;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
+    private final DepartureAccess departureAccess;
 
     @Override
     @Transactional(readOnly = true)
@@ -23,13 +25,13 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findWithRolesAndPermissionsByUsernameIgnoreCase(usernameOrEmail)
                 .or(() -> userRepository.findWithRolesAndPermissionsByEmailIgnoreCase(usernameOrEmail))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + usernameOrEmail));
-        return UserPrincipal.from(user);
+        return UserPrincipal.from(user, !departureAccess.isDue(user.getEmployeeId()));
     }
 
     @Transactional(readOnly = true)
     public UserPrincipal loadUserById(UUID userId) {
         User user = userRepository.findWithRolesAndPermissionsById(userId)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with id: " + userId));
-        return UserPrincipal.from(user);
+        return UserPrincipal.from(user, !departureAccess.isDue(user.getEmployeeId()));
     }
 }
