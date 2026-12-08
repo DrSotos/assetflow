@@ -1,26 +1,13 @@
-import type { AssetCondition, AssetResponse, AssetStatus, AssignmentResponse, MaintenanceResponse } from '@/types/api';
+import type { AssetCondition, AssetResponse, AssetStatus } from '@/types/api';
 import { assetConditions, assetStatuses } from '@/lib/domain';
 import { downloadBlob, formatCurrency, formatDate } from '@/lib/utils';
-import type { AssetListParams, AssetPayload } from '../domain-api';
-import { type Column, type Editor, type Field, type PageLoader, type Workspace, action, allOptions, badge, link,
-  lookupField, numeric, optional, options, read, records } from '../ui-model';
-
-export const assignmentColumns: Column<AssignmentResponse>[] = [
-  { label: 'Asset', show: row => link(`${row.assetTag} · ${row.assetName}`, `/assets/${row.assetId}`) },
-  { label: 'Employee', show: row => link(row.employeeName, `/employees/${row.employeeId}`) },
-  { label: 'Assigned', compact: 'detail', show: row => formatDate(row.assignmentDate) },
-  { label: 'Expected return', compact: 'detail', show: row => formatDate(row.expectedReturnDate) },
-  { label: 'Returned', compact: 'detail', show: row => formatDate(row.actualReturnDate) },
-  { label: 'Status', show: row => badge(row.status) },
-];
-
-export const maintenanceColumns: Column<MaintenanceResponse>[] = [
-  { label: 'Issue', show: row => link(row.issueTitle, `/maintenance/${row.id}`) },
-  { label: 'Asset', show: row => link(row.assetTag, `/assets/${row.assetId}`) },
-  { label: 'Reported', compact: 'detail', show: row => formatDate(row.reportedDate) },
-  { label: 'Priority', show: row => badge(row.priority) },
-  { label: 'Status', show: row => badge(row.status) },
-];
+import type { AssetListParams, AssetPayload } from '../api/asset-api';
+import { type Column, type PageLoader, action, badge, link, options, records } from '../ui-model';
+import { type Editor, type Field, lookupField, numeric, optional, read } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
+import { allOptions } from '../forms/lookups';
+import { assignmentColumns } from './assignments';
+import { maintenanceColumns } from './maintenance';
 
 function assetEditor(workspace: Workspace, row?: AssetResponse): Editor {
   const api = workspace.api.assetService;

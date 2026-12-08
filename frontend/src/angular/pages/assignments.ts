@@ -1,8 +1,18 @@
 import type { AssetCondition, AssignmentResponse } from '@/types/api';
 import { assetConditions } from '@/lib/domain';
 import { formatDate } from '@/lib/utils';
-import { action, lookupField, optional, options, read, records, type Editor, type Field, type PageLoader, type Workspace } from '../ui-model';
-import { assignmentColumns } from './assets';
+import { action, badge, link, options, records, type Column, type PageLoader } from '../ui-model';
+import { lookupField, optional, read, type Editor, type Field } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
+
+export const assignmentColumns: Column<AssignmentResponse>[] = [
+  { label: 'Asset', show: row => link(`${row.assetTag} · ${row.assetName}`, `/assets/${row.assetId}`) },
+  { label: 'Employee', show: row => link(row.employeeName, `/employees/${row.employeeId}`) },
+  { label: 'Assigned', compact: 'detail', show: row => formatDate(row.assignmentDate) },
+  { label: 'Expected return', compact: 'detail', show: row => formatDate(row.expectedReturnDate) },
+  { label: 'Returned', compact: 'detail', show: row => formatDate(row.actualReturnDate) },
+  { label: 'Status', show: row => badge(row.status) },
+];
 
 const lists = { active: 'listActive', overdue: 'listOverdue', history: 'listHistory', all: 'listAll' } as const;
 

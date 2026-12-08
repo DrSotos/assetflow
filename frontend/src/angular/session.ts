@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { ApiClient } from './api-client';
-import { DomainApi } from './domain-api';
+import { ApiClient } from './api/api-client';
+import { DomainApi } from './api/domain-api';
 import type { AuthUserSummary, RoleName } from '@/types/api';
 
 @Injectable({ providedIn: 'root' })

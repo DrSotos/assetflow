@@ -4,10 +4,11 @@ import { Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { type Content, type TableQuery, type TableView, Workspace } from './ui-model';
+import type { Content, TableQuery, TableView } from './ui-model';
+import { Workspace } from './workspace';
 import { ContentComponent } from './ui-content';
 import { IconComponent } from './icons';
-import { extractErrorMessage } from './api-client';
+import { extractErrorMessage } from './api/api-client';
 import type { PageResponse } from '@/types/api';
 
 let tableId = 0;

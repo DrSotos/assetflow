@@ -1,9 +1,17 @@
 import type { AssetCondition, MaintenancePriority, MaintenanceResponse, MaintenanceStatus } from '@/types/api';
 import { assetConditions, maintenancePriorities, maintenanceStatuses } from '@/lib/domain';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { action, badge, link, lookupField, numeric, optional, options, read, records, type Editor, type Field,
-  type PageLoader, type Workspace } from '../ui-model';
-import { maintenanceColumns } from './assets';
+import { action, badge, link, options, records, type PageLoader, type Column } from '../ui-model';
+import { lookupField, numeric, optional, read, type Editor, type Field } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
+
+export const maintenanceColumns: Column<MaintenanceResponse>[] = [
+  { label: 'Issue', show: row => link(row.issueTitle, `/maintenance/${row.id}`) },
+  { label: 'Asset', show: row => link(row.assetTag, `/assets/${row.assetId}`) },
+  { label: 'Reported', compact: 'detail', show: row => formatDate(row.reportedDate) },
+  { label: 'Priority', show: row => badge(row.priority) },
+  { label: 'Status', show: row => badge(row.status) },
+];
 
 function maintenanceEditor(workspace: Workspace, row?: MaintenanceResponse): Editor {
   const { session, lookups, api: { maintenanceService } } = workspace;

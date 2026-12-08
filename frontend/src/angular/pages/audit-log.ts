@@ -1,6 +1,6 @@
 import { formatDateTime } from '@/lib/utils';
-import type { AuditLogResponse, NotificationResponse } from '@/types/api';
-import { action, link, records, type Column, type PageLoader } from '../ui-model';
+import type { AuditLogResponse } from '@/types/api';
+import { action, records, type Column, type PageLoader } from '../ui-model';
 
 export const auditPage: PageLoader = workspace => {
   const columns: Column<AuditLogResponse>[] = [
@@ -20,20 +20,5 @@ export const auditPage: PageLoader = workspace => {
     table: records(columns, (query, page) => workspace.api.auditLogService.list({
       page, search: query.search, actionType: query['actionType'], entityType: query['entityType'],
     }), { search: 'Search audit log', manualFilters: ['actionType', 'entityType'] }),
-  };
-};
-
-export const notificationsPage: PageLoader = async workspace => {
-  const api = workspace.api.notificationService;
-  const count = await api.unreadCount();
-  const columns: Column<NotificationResponse>[] = [
-    { label: 'Notification', show: row => row.relatedEntityType === 'IT_REQUEST' && row.relatedEntityId
-      ? link(row.title, `/requests/${row.relatedEntityId}`, row.message) : { text: row.title, secondary: row.message } },
-    { label: 'Received', show: row => formatDateTime(row.createdAt) },
-    { label: 'Status', show: row => row.read ? 'Read' : { actions: [action('Mark as read', () => workspace.run(() => api.markRead(row.id)))] } },
-  ];
-  return {
-    title: 'Notifications', actions: [action('Mark all as read', () => workspace.run(() => api.markAllRead()), 'outline', !count)],
-    table: records(columns, (_, page) => api.list(page), { poll: 30_000 }),
   };
 };

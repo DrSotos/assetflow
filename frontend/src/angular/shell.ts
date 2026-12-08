@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { GlobalSearchComponent } from './global-search';
 import { IconComponent } from './icons';
-import { Workspace } from './ui-model';
+import { Workspace } from './workspace';
 
 interface NavigationItem { to: string; label: string; icon: string; permission?: string; employee?: boolean }
 const groups: { label: string; items: NavigationItem[] }[] = [

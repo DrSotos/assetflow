@@ -54,14 +54,15 @@ docker compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -f /tmp/a
 docker compose cp postgres:/tmp/assetflow.dump ./assetflow.dump
 ```
 
-## Vercel and Render preview
+## Vercel and Render hosting
 
 The [Render Blueprint](../render.yaml) creates a Docker web service and PostgreSQL in the same region. It generates the signing key, encryption key and initial admin password in Render. Supply the administrator email and set `CORS_ALLOWED_ORIGINS` to the canonical Vercel URL, including `https://` and excluding any trailing slash. The administrator signs in as `admin` using the bootstrap password stored in Render.
 
 Import the same GitHub repository in Vercel with `frontend` as the root directory. Set the public build variable `ASSETFLOW_API_BASE_URL` to the Render API origin followed by `/api/v1`. Existing projects can continue using `VITE_API_BASE_URL` as a fallback. The build writes the API URL to `runtime-config.js` and emits the static Angular frontend in `dist/browser`. For a preview that exercises authenticated flows, configure the preview API setting and CORS against a separate QA backend with its own database. The [Vercel configuration](../frontend/vercel.ts) handles direct navigation to frontend routes and redirects this project's production deployment URLs to `https://assetflow-rose-theta.vercel.app`. Use that stable origin in Render's CORS settings.
 
-The Blueprint selects the free plans for a preview with disposable data. Free Render PostgreSQL expires after 30 days. [Render free plan limits](https://render.com/docs/free)
+The checked-in Blueprint selects free plans. For deployment planning, check the current retention and availability limits for your Render plan. [Render free plan limits](https://render.com/docs/free)
 
+Authentication rate limits are currently scoped to each API process. A multi-instance deployment needs a shared rate-limit policy.
 
 ## Scheduled employee operations
 

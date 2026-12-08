@@ -1,53 +1,7 @@
 import type { CategoryMaintenanceSummary } from '@/types/api';
-import { downloadBlob, formatCurrency, formatDate, formatDateTime } from '@/lib/utils';
-import { action, allOptions, labelOf, link, records, type PageLoader, type Section } from '../ui-model';
-
-export const dashboardPage: PageLoader = async workspace => {
-  const { session, api: { dashboardService } } = workspace;
-  const [data, assets, assignments] = await Promise.all([
-    dashboardService.getOverview(), dashboardService.getAssetStats(), dashboardService.getAssignmentStats(),
-  ]);
-  const sections: Section[] = [
-    { title: 'Assets by category', bars: assets.byCategory },
-    { title: 'Assets by status', bars: assets.byStatus.map(row => ({ ...row, label: labelOf(row.label) })) },
-    { title: 'Monthly assignments', trend: assignments.monthlyTrends, wide: true },
-    { title: 'Recent assignments', list: data.recentAssignments.map(row => ({
-      id: row.id, title: `${row.assetTag} · ${row.employeeName}`, detail: formatDate(row.assignmentDate),
-    })) },
-    { title: 'Recent maintenance', list: data.recentMaintenanceActivities.map(row => ({
-      id: row.id, title: session.has('MAINTENANCE_READ') ? link(row.issueTitle, `/maintenance/${row.id}`) : row.issueTitle,
-      detail: formatDate(row.reportedDate),
-    })) },
-    { title: 'Upcoming warranty expirations', list: data.upcomingWarrantyExpirations.map(row => ({
-      id: row.id, title: session.has('ASSET_READ') ? link(`${row.assetTag} · ${row.name}`, `/assets/${row.id}`) : row.name,
-      detail: formatDate(row.warrantyExpirationDate),
-    })) },
-    { title: 'Upcoming license expirations', list: data.upcomingLicenseExpirations.map(row => ({
-      id: row.id, title: session.has('LICENSE_READ') ? link(row.softwareName, `/licenses/${row.id}`) : row.softwareName,
-      detail: formatDate(row.expirationDate),
-    })) },
-  ];
-  if (session.has('AUDIT_READ')) sections.push({ title: 'Recent system activity', list: data.recentSystemActivities.map(row => ({
-    id: row.id, title: row.description, detail: formatDateTime(row.createdAt),
-  })) });
-  return {
-    title: 'Dashboard', description: `Welcome back, ${session.user()?.username ?? 'user'}.`, sectionGrid: true,
-    metrics: [
-      { label: 'Total assets', value: data.totalAssets, icon: 'boxes' },
-      { label: 'Available assets', value: data.availableAssets, icon: 'boxes' },
-      { label: 'Assigned assets', value: data.assignedAssets, icon: 'clipboard' },
-      { label: 'Assets under repair', value: data.inRepairAssets, icon: 'repair', detail: `${data.pendingMaintenanceRequests} pending requests` },
-      { label: 'Overdue returns', value: session.has('ASSIGNMENT_READ')
-        ? link(String(data.overdueAssignments), '/assignments?view=overdue', undefined, `View ${data.overdueAssignments} overdue returns`)
-        : data.overdueAssignments, icon: 'history' },
-      { label: 'Retired assets', value: data.retiredAssets, icon: 'boxes' },
-      { label: 'Employees', value: data.totalEmployees, icon: 'users' },
-      { label: 'Active licenses', value: data.activeSoftwareLicenses, icon: 'key', detail: `${data.licensesNearingExpiration} expiring soon` },
-      { label: 'Warranties expiring soon', value: data.warrantiesNearingExpiration, icon: 'history' },
-    ],
-    sections,
-  };
-};
+import { downloadBlob, formatCurrency } from '@/lib/utils';
+import { allOptions } from '../forms/lookups';
+import { action, records, type PageLoader } from '../ui-model';
 
 const reportTypes = [
   { value: 'ASSET_BREAKDOWN', label: 'Asset breakdown' },
