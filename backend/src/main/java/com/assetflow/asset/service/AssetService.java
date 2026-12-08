@@ -28,6 +28,7 @@ import com.assetflow.maintenance.dto.MaintenanceResponse;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
 import com.assetflow.maintenance.mapper.MaintenanceMapper;
 import com.assetflow.maintenance.repository.MaintenanceRepository;
+import com.assetflow.maintenance.repository.MaintenanceSpecifications;
 import com.assetflow.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
@@ -295,10 +296,14 @@ public class AssetService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<MaintenanceResponse> findMaintenanceHistory(UUID assetId, Pageable pageable) {
+    public PageResponse<MaintenanceResponse> findMaintenanceHistory(UUID assetId, Pageable pageable, UserPrincipal actor) {
         ensureAssetExists(assetId);
         return PageResponse.from(
-                maintenanceRepository.findByAssetIdOrderByCreatedAtDesc(assetId, pageable),
+                actor.hasPermission("MAINTENANCE_READ_ALL")
+                        ? maintenanceRepository.findByAssetIdOrderByCreatedAtDesc(assetId, pageable)
+                        : maintenanceRepository.findAll(MaintenanceSpecifications.withFilters(null, null, assetId, actor.getId()),
+                                org.springframework.data.domain.PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                                        org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt"))),
                 maintenanceMapper::toResponse
         );
     }

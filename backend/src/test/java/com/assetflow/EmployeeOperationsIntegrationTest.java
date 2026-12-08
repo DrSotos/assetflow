@@ -1,0 +1,415 @@
+package com.assetflow;
+
+import com.assetflow.assignment.service.OverdueReturnScheduler;
+import com.assetflow.config.BusinessDate;
+import com.assetflow.employee.service.OffboardingScheduler;
+import com.assetflow.user.entity.RoleName;
+import com.assetflow.user.entity.User;
+import com.assetflow.user.repository.RoleRepository;
+import com.assetflow.user.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.StreamSupport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Testcontainers
+@ActiveProfiles("test")
+class EmployeeOperationsIntegrationTest {
+    private static final LocalDate TODAY = LocalDate.of(2026, 10, 19);
+    private static final String PASSWORD = "IntegrationOnly!2026";
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine");
+
+    @TestConfiguration
+    static class TestClockConfiguration {
+        @Bean
+        @Primary
+        TestBusinessDate testBusinessDate() {
+            return new TestBusinessDate();
+        }
+    }
+
+    static class TestBusinessDate extends BusinessDate {
+        volatile LocalDate date = TODAY;
+
+        TestBusinessDate() {
+            super("UTC");
+        }
+
+        @Override
+        public LocalDate today() {
+            return date;
+        }
+    }
+
+    @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper json;
+    @Autowired private JdbcTemplate jdbc;
+    @Autowired private UserRepository users;
+    @Autowired private RoleRepository roles;
+    @Autowired private PasswordEncoder passwords;
+    @Autowired private TestBusinessDate clock;
+    @Autowired private OffboardingScheduler departures;
+    @Autowired private OverdueReturnScheduler overdueReturns;
+
+    private Session superAdmin;
+    private Session it;
+    private String department;
+
+    record Session(String id, String access, String refresh) {}
+
+    @BeforeEach
+    void prepare() throws Exception {
+        clock.date = TODAY;
+        superAdmin = session(RoleName.SUPER_ADMIN, null);
+        it = session(RoleName.IT_ADMIN, null);
+        String code = code();
+        department = send(post("/departments"), superAdmin, 201, Map.of("code", code, "name", code)).path("id").asText();
+    }
+
+    @Test
+    void scheduledDepartureSeparatesCutoffFromObligationsAndSupportsCancellation() throws Exception {
+        String employee = employee();
+        Session employeeSession = session(RoleName.EMPLOYEE, employee);
+        Session hr = session(RoleName.HR_MANAGER, null);
+        Session technician = session(RoleName.IT_TECHNICIAN, null);
+        String profile = "/employees/" + employee;
+        String flow = profile + "/offboarding";
+        String assigned = asset();
+        String assignment = assign(employee, assigned, null);
+        String license = license();
+        send(post("/licenses/" + license + "/assign"), it, 200, Map.of("employeeId", employee));
+
+        var future = Map.of("departureDate", TODAY.plusDays(2).toString());
+        read(flow, hr, 200);
+        send(post(flow), it, 403, future);
+        send(post(flow), technician, 403, future);
+        send(post(flow), employeeSession, 403, future);
+        send(post("/assignments"), hr, 403, Map.of("assetId", assigned, "employeeId", employee));
+        send(post("/licenses/" + license + "/revoke"), hr, 403, Map.of("employeeId", employee));
+        read("/audit", hr, 403);
+        read("/users", it, 403);
+        read("/roles", superAdmin, 200);
+        send(patch(profile + "/status"), hr, 200, Map.of("status", "ON_LEAVE"));
+        send(patch(profile + "/status"), it, 403, Map.of("status", "ACTIVE"));
+        send(patch(profile + "/status"), hr, 200, Map.of("status", "ACTIVE"));
+        send(patch(profile + "/status"), hr, 422, Map.of("status", "INACTIVE"));
+
+        JsonNode schedule = send(post(flow), hr, 200, future);
+        String cancelPath = flow + "/" + schedule.path("id").asText() + "/cancel";
+        assertThat(schedule.path("account").path("enabled").asBoolean()).isTrue();
+        assertThat(schedule.path("equipment").get(0).path("id").asText()).isEqualTo(assignment);
+        assertThat(schedule.path("licenses").size()).isEqualTo(1);
+        send(post(cancelPath), it, 403, null);
+        assertThat(send(post(cancelPath), hr, 200, null).hasNonNull("cancelledAt")).isTrue();
+        read("/auth/me", employeeSession, 200);
+
+        String scheduled = send(post(flow), hr, 200, future).path("id").asText();
+        departures.processDueDepartures();
+        read("/auth/me", employeeSession, 200);
+        assertThat(ids(read("/offboarding", it, 200))).contains(scheduled);
+
+        clock.date = TODAY.plusDays(2);
+        read("/auth/me", employeeSession, 401);
+        send(post(flow + "/" + scheduled + "/cancel"), hr, 409, null);
+        departures.processDueDepartures();
+        departures.processDueDepartures();
+        send(post("/auth/refresh"), null, 401, Map.of("refreshToken", employeeSession.refresh()));
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Boolean.class, uuid(employeeSession.id()))).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked = false",
+                Long.class, uuid(employeeSession.id()))).isZero();
+        JsonNode inactive = read(profile, hr, 200);
+        assertThat(inactive.path("employmentStatus").asText()).isEqualTo("INACTIVE");
+        assertThat(inactive.path("terminatedAt").asText()).isEqualTo(clock.today().toString());
+        send(patch(profile + "/status"), hr, 422, Map.of("status", "ACTIVE"));
+        assertThat(read("/assets/" + assigned, it, 200).path("status").asText()).isEqualTo("ASSIGNED");
+        assertThat(read(flow, hr, 200).hasNonNull("completedAt")).isFalse();
+        assertThat(read("/licenses/" + license, it, 200).path("availableSeats").asInt()).isZero();
+
+        send(post("/assignments"), it, 422, Map.of("assetId", asset(), "employeeId", employee));
+        String otherLicense = license();
+        send(post("/licenses/" + otherLicense + "/assign"), it, 422, Map.of("employeeId", employee));
+        assertThat(ids(read("/employees?assignable=true", it, 200).path("content"))).doesNotContain(employee);
+        assertThat(ids(read("/licenses/" + otherLicense + "/eligible-employees", it, 200).path("content"))).doesNotContain(employee);
+
+        send(post("/assignments/" + assignment + "/return"), it, 200, Map.of("returnCondition", "GOOD"));
+        assertThat(read(flow, hr, 200).hasNonNull("completedAt")).isFalse();
+        send(post("/licenses/" + license + "/revoke"), it, 200, Map.of("employeeId", employee));
+        send(post("/licenses/" + license + "/revoke"), it, 404, Map.of("employeeId", employee));
+        assertThat(read("/licenses/" + license, it, 200).path("availableSeats").asInt()).isEqualTo(1);
+        departures.processDueDepartures();
+        assertThat(read(flow, hr, 200).hasNonNull("completedAt")).isTrue();
+        assertThat(ids(read("/offboarding", it, 200))).doesNotContain(scheduled);
+        assertThat(auditCount(employee, "OFFBOARDING_ACCESS_CUTOFF")).isEqualTo(1);
+        assertThat(auditCount(employee, "OFFBOARDING_COMPLETED")).isEqualTo(1);
+        assertThat(auditCount(employee, "OFFBOARDING_CANCELLED")).isEqualTo(1);
+        assertThat(auditCount(employee, "OFFBOARDING_CHECKLIST_UPDATED")).isEqualTo(2);
+    }
+
+    @Test
+    void pastAndSameDayDeparturesWithoutAnAccountApplyImmediately() throws Exception {
+        for (LocalDate date : new LocalDate[]{TODAY.minusDays(1), TODAY}) {
+            String employee = employee();
+            JsonNode departure = send(post("/employees/" + employee + "/offboarding"),
+                    superAdmin, 200, Map.of("departureDate", date.toString()));
+            assertThat(departure.hasNonNull("account")).isFalse();
+            assertThat(departure.hasNonNull("cutoffAt")).isTrue();
+            assertThat(departure.hasNonNull("completedAt")).isTrue();
+            assertThat(read("/employees/" + employee, it, 200).path("terminatedAt").asText()).isEqualTo(date.toString());
+        }
+    }
+
+    @Test
+    void reportsRespectOwnershipAndOpenOneMaintenanceTicketWithScopedProgress() throws Exception {
+        String employee = employee();
+        String otherEmployee = employee();
+        Session reporter = session(RoleName.EMPLOYEE, employee);
+        Session other = session(RoleName.EMPLOYEE, otherEmployee);
+        Session tech = session(RoleName.IT_TECHNICIAN, null);
+        Session otherTech = session(RoleName.IT_TECHNICIAN, null);
+        String asset = asset();
+        assign(employee, asset, null);
+        var report = Map.of("assetId", asset, "title", "Battery problem", "description", "Battery stops charging.");
+        send(post("/requests/problems"), other, 404, report);
+        JsonNode submitted = send(post("/requests/problems"), reporter, 201, report);
+        String id = submitted.path("id").asText();
+        String request = "/requests/" + id;
+        assertThat(submitted.path("status").asText()).isEqualTo("PENDING");
+        assertThat(submitted.hasNonNull("maintenanceId")).isFalse();
+        assertThat(read("/assets/" + asset, it, 200).path("status").asText()).isEqualTo("ASSIGNED");
+        read(request, other, 404);
+        assertThat(ids(read("/requests", other, 200).path("content"))).doesNotContain(id);
+        read("/employees/" + otherEmployee, reporter, 403);
+        send(post(request + "/decision"), reporter, 403, Map.of("accepted", true));
+        send(post(request + "/decision"), tech, 403, Map.of("accepted", true));
+        JsonNode accepted = send(post(request + "/decision"), it, 200, Map.of("accepted", true));
+        assertThat(accepted.path("status").asText()).isEqualTo("ACCEPTED");
+        send(post(request + "/decision"), it, 409, Map.of("accepted", true));
+        assertThat(read("/assets/" + asset + "/maintenance", it, 200).path("totalElements").asInt()).isEqualTo(1);
+        assertThat(read("/assets/" + asset, it, 200).path("status").asText()).isEqualTo("IN_REPAIR");
+        String maintenanceId = accepted.path("maintenanceId").asText();
+        String ticket = "/maintenance/" + maintenanceId;
+        read(ticket, reporter, 403);
+        read(ticket, tech, 403);
+        assertThat(ids(read("/maintenance/technicians", it, 200).path("content"))).contains(tech.id());
+        var edit = Map.of("issueTitle", "Battery problem", "issueDescription", "Battery stops charging.",
+                "priority", "MEDIUM", "assignedTechnicianId", tech.id());
+        send(put(ticket), it, 200, edit);
+        send(put(ticket), tech, 403, edit);
+        assertThat(ids(read("/maintenance", tech, 200).path("content"))).contains(maintenanceId);
+        assertThat(ids(read("/maintenance?technicianId=" + tech.id(), otherTech, 200).path("content"))).doesNotContain(maintenanceId);
+        assertThat(ids(read("/assets/" + asset + "/maintenance", otherTech, 200).path("content"))).doesNotContain(maintenanceId);
+        assertThat(ids(read("/dashboard/overview", otherTech, 200).path("recentMaintenanceActivities"))).doesNotContain(maintenanceId);
+
+        send(patch(ticket + "/status"), otherTech, 403, Map.of("status", "IN_PROGRESS"));
+        send(patch(ticket + "/status"), tech, 200, Map.of("status", "IN_PROGRESS"));
+        assertThat(read(request, reporter, 200).path("maintenanceStatus").asText()).isEqualTo("IN_PROGRESS");
+        send(post(ticket + "/complete"), otherTech, 403, Map.of("postRepairCondition", "GOOD"));
+        send(post(ticket + "/complete"), tech, 200, Map.of("postRepairCondition", "GOOD"));
+        assertThat(read(request, reporter, 200).path("maintenanceStatus").asText()).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void equipmentAndSoftwareApprovalsRequireSeparateAvailableFulfillment() throws Exception {
+        String recipient = employee();
+        Session owner = session(RoleName.EMPLOYEE, recipient);
+        String equipment = send(post("/requests/resources"), owner, 201,
+                Map.of("kind", "EQUIPMENT", "title", "Travel laptop", "description", "Needed on site.")).path("id").asText();
+        String request = "/requests/" + equipment;
+        String asset = asset();
+        var fulfillment = Map.of("resourceId", asset);
+        send(post(request + "/fulfill"), it, 409, fulfillment);
+        send(post(request + "/decision"), it, 422, Map.of("accepted", true));
+        assertThat(send(post(request + "/decision"), it, 200, Map.of("accepted", true, "reason", "Inventory confirmed"))
+                .path("status").asText()).isEqualTo("APPROVED");
+        assertThat(read("/assets/" + asset, it, 200).path("status").asText()).isEqualTo("AVAILABLE");
+        String temporaryAssignment = assign(employee(), asset, null);
+        send(post(request + "/fulfill"), it, 422, fulfillment);
+        assertThat(read(request, owner, 200).path("status").asText()).isEqualTo("APPROVED");
+        send(post("/assignments/" + temporaryAssignment + "/return"), it, 200, Map.of("returnCondition", "GOOD"));
+        assertThat(send(post(request + "/fulfill"), it, 200, fulfillment).path("status").asText()).isEqualTo("FULFILLED");
+        send(post(request + "/fulfill"), it, 409, fulfillment);
+        assertThat(read("/assets/" + asset + "/assignments", it, 200).path("totalElements").asInt()).isEqualTo(2);
+
+        String software = send(post("/requests/resources"), owner, 201,
+                Map.of("kind", "SOFTWARE", "title", "Editor license", "description", "Needed for work.")).path("id").asText();
+        String license = license();
+        String softwareRequest = "/requests/" + software;
+        send(post(softwareRequest + "/decision"), it, 200, Map.of("accepted", true, "reason", "Approved for work"));
+        assertThat(read("/licenses/" + license, it, 200).path("availableSeats").asInt()).isEqualTo(1);
+        send(post(softwareRequest + "/fulfill"), it, 200, Map.of("resourceId", license));
+        send(post(softwareRequest + "/fulfill"), it, 409, Map.of("resourceId", license));
+        assertThat(read(softwareRequest, owner, 200).path("status").asText()).isEqualTo("FULFILLED");
+        assertThat(read("/licenses/" + license, it, 200).path("allocatedSeats").asInt()).isEqualTo(1);
+
+        String rejected = send(post("/requests/resources"), owner, 201,
+                Map.of("kind", "SOFTWARE", "title", "Extra license", "description", "Additional request.")).path("id").asText();
+        send(post("/requests/" + rejected + "/decision"), it, 200, Map.of("accepted", false, "reason", "Existing allocation"));
+        assertThat(read("/requests/" + rejected, owner, 200).path("decisionReason").asText()).isEqualTo("Existing allocation");
+    }
+
+    @Test
+    void overdueReturnsUseBusinessDateDeduplicateRemindersAndTrackExtensions() throws Exception {
+        String employee = employee();
+        Session owner = session(RoleName.EMPLOYEE, employee);
+        String late = assign(employee, asset(), TODAY.minusDays(1));
+        String dueToday = assign(employee, asset(), TODAY);
+        String noDue = assign(employee, asset(), null);
+        long baseline = read("/dashboard/overview", it, 200).path("overdueAssignments").asLong();
+        assertThat(ids(read("/assignments/overdue", it, 200).path("content")))
+                .contains(late).doesNotContain(dueToday, noDue);
+
+        overdueReturns.remindOverdueReturns();
+        overdueReturns.remindOverdueReturns();
+        assertThat(reminders(late, owner.id())).isEqualTo(1);
+        assertThat(reminders(late, it.id())).isEqualTo(1);
+        assertThat(reminders(dueToday, owner.id())).isZero();
+
+        LocalDate extended = TODAY.plusDays(4);
+        var extension = Map.of("expectedReturnDate", extended.toString(), "reason", "Extend for field assignment");
+        send(post("/assignments/" + late + "/extend"), owner, 403, extension);
+        send(post("/assignments/" + late + "/extend"), it, 200, extension);
+        assertThat(ids(read("/assignments/overdue", it, 200).path("content"))).doesNotContain(late);
+        assertThat(read("/dashboard/overview", it, 200).path("overdueAssignments").asLong()).isEqualTo(baseline - 1);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM audit_logs WHERE entity_id = ? AND action_type = 'ASSIGNMENT_RETURN_DATE_EXTENDED'
+                AND actor_user_id = ? AND old_values ->> 'expectedReturnDate' = ?
+                AND new_values ->> 'expectedReturnDate' = ? AND new_values ->> 'reason' = ?
+                """, Long.class, uuid(late), uuid(it.id()), TODAY.minusDays(1).toString(), extended.toString(),
+                "Extend for field assignment")).isEqualTo(1);
+
+        clock.date = extended.plusDays(1);
+        overdueReturns.remindOverdueReturns();
+        overdueReturns.remindOverdueReturns();
+        assertThat(reminders(late, owner.id())).isEqualTo(2);
+        send(post("/assignments/" + late + "/return"), it, 200, Map.of("returnCondition", "GOOD"));
+        assertThat(ids(read("/assignments/overdue", it, 200).path("content"))).doesNotContain(late).contains(dueToday);
+        overdueReturns.remindOverdueReturns();
+        assertThat(reminders(late, owner.id())).isEqualTo(2);
+    }
+
+    private long reminders(String assignment, String userId) {
+        return jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_entity_id = ? AND recipient_user_id = ? AND type = 'ASSIGNMENT_OVERDUE'",
+                Long.class, uuid(assignment), uuid(userId));
+    }
+
+    private long auditCount(String entity, String action) {
+        return jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE entity_id = ? AND action_type = ?",
+                Long.class, uuid(entity), action);
+    }
+
+    private String assign(String employee, String asset, LocalDate due) throws Exception {
+        var payload = new HashMap<>(Map.of("employeeId", employee, "assetId", asset,
+                "assignmentDate", TODAY.minusDays(5).toString()));
+        if (due != null) payload.put("expectedReturnDate", due.toString());
+        return send(post("/assignments"), it, 201, payload).path("id").asText();
+    }
+
+    private String employee() throws Exception {
+        String code = code();
+        return send(post("/employees"), superAdmin, 201, Map.of("employeeCode", code, "firstName", "Workflow",
+                "lastName", code, "workEmail", code + "@example.test", "jobTitle", "QA",
+                "departmentId", department, "hireDate", "2025-01-15")).path("id").asText();
+    }
+
+    private String asset() throws Exception {
+        String category = jdbc.queryForObject("SELECT id FROM asset_categories WHERE code = 'LAPTOP'", UUID.class).toString();
+        return send(post("/assets"), it, 201, Map.of("assetTag", code(), "name", "Test Laptop",
+                "categoryId", category, "manufacturer", "Fixture", "model", "QA", "condition", "GOOD")).path("id").asText();
+    }
+
+    private String license() throws Exception {
+        return send(post("/licenses"), it, 201, Map.of("softwareName", code(), "softwareVendor", "Fixture",
+                "licenseType", "SUBSCRIPTION", "totalPurchasedSeats", 1, "purchaseDate", "2025-01-15")).path("id").asText();
+    }
+
+    private Session session(RoleName role, String employee) throws Exception {
+        String username = code().toLowerCase(Locale.ROOT);
+        User user = new User();
+        user.setUsername(username);
+        user.setEmail(username + "@example.test");
+        user.setPasswordHash(passwords.encode(PASSWORD));
+        user.setRoles(Set.of(roles.findByName(role).orElseThrow()));
+        if (employee != null) user.setEmployeeId(uuid(employee));
+        users.save(user);
+        JsonNode tokens = send(post("/auth/login"), null, 200, Map.of("usernameOrEmail", username, "password", PASSWORD));
+        return new Session(user.getId().toString(), tokens.path("accessToken").asText(), tokens.path("refreshToken").asText());
+    }
+
+    private JsonNode read(String path, Session session, int expected) throws Exception {
+        return send(get(path), session, expected, null);
+    }
+
+    private MockHttpServletRequestBuilder get(String path) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1" + path);
+    }
+
+    private MockHttpServletRequestBuilder post(String path) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1" + path);
+    }
+
+    private MockHttpServletRequestBuilder patch(String path) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch("/api/v1" + path);
+    }
+
+    private MockHttpServletRequestBuilder put(String path) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1" + path);
+    }
+
+    private JsonNode send(MockHttpServletRequestBuilder request, Session session, int expected, Map<String, ?> body) throws Exception {
+        if (session != null) request.header(AUTHORIZATION, "Bearer " + session.access());
+        if (body != null) request.contentType(APPLICATION_JSON).content(json.writeValueAsString(body));
+        // Authentication fixtures use separate IPs so the production rate limit stays enabled.
+        request.with(req -> {
+            req.setRemoteAddr("qa-" + code().toLowerCase(Locale.ROOT));
+            return req;
+        });
+        String content = mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
+        return json.readTree(content);
+    }
+
+    private List<String> ids(JsonNode rows) {
+        return StreamSupport.stream(rows.spliterator(), false).map(row -> row.path("id").asText()).toList();
+    }
+
+    private String code() {
+        return "QA-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    private UUID uuid(String id) {
+        return UUID.fromString(id);
+    }
+}

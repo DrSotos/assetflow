@@ -34,6 +34,8 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -77,9 +79,7 @@ public class UserService {
             throw new ConflictException("Email is already in use: " + normalizedEmail);
         }
         if (request.employeeId() != null) {
-            if (!employeeRepository.existsById(request.employeeId())) {
-                throw new ResourceNotFoundException("Employee", request.employeeId());
-            }
+            lockLinkedEmployee(request.employeeId());
             if (userRepository.existsByEmployeeId(request.employeeId())) {
                 throw new ConflictException("Employee is already linked to another user account");
             }
@@ -124,14 +124,11 @@ public class UserService {
                 && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new ConflictException("Email is already in use: " + normalizedEmail);
         }
-        if (request.employeeId() != null) {
-            if (!employeeRepository.existsById(request.employeeId())) {
-                throw new ResourceNotFoundException("Employee", request.employeeId());
-            }
-            if (!request.employeeId().equals(user.getEmployeeId())
-                    && userRepository.existsByEmployeeId(request.employeeId())) {
-                throw new ConflictException("Employee is already linked to another user account");
-            }
+        Stream.of(user.getEmployeeId(), request.employeeId()).filter(Objects::nonNull)
+                .distinct().sorted().forEach(this::lockLinkedEmployee);
+        if (request.employeeId() != null && !request.employeeId().equals(user.getEmployeeId())
+                && userRepository.existsByEmployeeId(request.employeeId())) {
+            throw new ConflictException("Employee is already linked to another user account");
         }
 
         if (actor.getId().equals(id)) {
@@ -143,7 +140,7 @@ public class UserService {
             }
         }
 
-        if (!java.util.Objects.equals(request.employeeId(), user.getEmployeeId()) || request.enabled()) {
+        if (!Objects.equals(request.employeeId(), user.getEmployeeId()) || request.enabled()) {
             departureAccess.requireEligible(user.getEmployeeId());
             departureAccess.requireEligible(request.employeeId());
         }
@@ -220,6 +217,11 @@ public class UserService {
             throw new ResourceNotFoundException("One or more specified roles could not be found");
         }
         return roles;
+    }
+
+    private void lockLinkedEmployee(UUID employeeId) {
+        employeeRepository.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
     }
 
     private Map<String, Object> userAuditSnapshot(User user) {

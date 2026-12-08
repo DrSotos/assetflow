@@ -118,7 +118,7 @@ export interface EmployeePayload {
 }
 
 export const employeeService = {
-  list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | '' }) =>
+  list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | ''; assignable?: boolean }) =>
     apiClient
       .get<PageResponse<EmployeeResponse>>('/employees', { params: cleanParams(params) })
       .then((r) => r.data),

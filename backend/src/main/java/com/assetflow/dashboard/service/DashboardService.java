@@ -26,6 +26,7 @@ import com.assetflow.maintenance.entity.MaintenanceRecord;
 import com.assetflow.maintenance.entity.MaintenanceStatus;
 import com.assetflow.maintenance.mapper.MaintenanceMapper;
 import com.assetflow.maintenance.repository.MaintenanceRepository;
+import com.assetflow.maintenance.repository.MaintenanceSpecifications;
 import com.assetflow.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -80,11 +81,13 @@ public class DashboardService {
                 .map(assignmentMapper::toResponse)
                 .toList();
 
-        var recentMaintenance = maintenanceRepository.findAll(
-                        (Specification<MaintenanceRecord>) null, PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt")))
+        Specification<MaintenanceRecord> maintenanceScope = currentUser.hasPermission("MAINTENANCE_READ_ALL")
+                ? null : MaintenanceSpecifications.withFilters(null, null, null, currentUser.getId());
+        var recentMaintenance = currentUser.hasPermission("MAINTENANCE_READ") ? maintenanceRepository.findAll(
+                        maintenanceScope, PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "createdAt")))
                 .getContent().stream()
                 .map(maintenanceMapper::toResponse)
-                .toList();
+                .toList() : List.<com.assetflow.maintenance.dto.MaintenanceResponse>of();
 
         var upcomingLicenses = licenseRepository.findExpiringBetween(today, licenseHorizon).stream()
                 .limit(5)

@@ -47,6 +47,7 @@ public class MaintenanceService {
 
     private static final List<MaintenanceStatus> ACTIVE_STATUSES =
             List.of(MaintenanceStatus.REPORTED, MaintenanceStatus.IN_PROGRESS);
+    private static final Set<RoleName> ADMIN_ROLES = Set.of(RoleName.SUPER_ADMIN, RoleName.IT_ADMIN);
     private static final Set<RoleName> TECH_AND_ADMIN_ROLES =
             Set.of(RoleName.SUPER_ADMIN, RoleName.IT_ADMIN, RoleName.IT_TECHNICIAN);
 
@@ -130,7 +131,7 @@ public class MaintenanceService {
         );
 
         notificationService.notifyRoles(
-                TECH_AND_ADMIN_ROLES,
+                ADMIN_ROLES,
                 NotificationType.MAINTENANCE_REQUESTED,
                 "New Maintenance Request (" + saved.getPriority() + ")",
                 String.format("Maintenance reported for %s: %s", asset.getAssetTag(), saved.getIssueTitle()),
@@ -139,6 +140,7 @@ public class MaintenanceService {
                 null
         );
 
+        notifyAssignedTechnician(saved, technician);
         return maintenanceMapper.toResponse(
                 maintenanceRepository.findWithDetailsById(saved.getId()).orElse(saved));
     }
@@ -156,7 +158,9 @@ public class MaintenanceService {
         record.setIssueTitle(request.issueTitle().trim());
         record.setIssueDescription(request.issueDescription().trim());
         record.setPriority(request.priority());
-        record.setAssignedTechnician(resolveTechnician(request.assignedTechnicianId()));
+        User formerTechnician = record.getAssignedTechnician();
+        User technician = resolveTechnician(request.assignedTechnicianId());
+        record.setAssignedTechnician(technician);
         record.setStartDate(request.startDate());
         record.setRepairProvider(trimToNull(request.repairProvider()));
         record.setRepairCost(request.repairCost());
@@ -170,8 +174,18 @@ public class MaintenanceService {
                 null, Map.of("status", saved.getStatus().name(), "priority", saved.getPriority().name()), clientIp
         );
 
+        if (technician != null && (formerTechnician == null || !technician.getId().equals(formerTechnician.getId()))) {
+            notifyAssignedTechnician(saved, technician);
+        }
         return maintenanceMapper.toResponse(
                 maintenanceRepository.findWithDetailsById(saved.getId()).orElse(saved));
+    }
+
+    private void notifyAssignedTechnician(MaintenanceRecord record, User technician) {
+        if (technician != null && technician.getRoles().stream().noneMatch(role -> ADMIN_ROLES.contains(role.getName()))) {
+            notificationService.notifyUser(technician, NotificationType.MAINTENANCE_REQUESTED,
+                    "Maintenance assigned", record.getIssueTitle(), "MAINTENANCE", record.getId(), null);
+        }
     }
 
     @Transactional

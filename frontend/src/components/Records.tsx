@@ -175,7 +175,7 @@ type EditorError = string | { field: string; message: string };
 
 export type Editor = {
   title: string; fields: Field[]; submit: (data: FormData) => Promise<unknown>;
-  label?: string; message?: string; destructive?: boolean; review?: boolean;
+  label?: string; message?: string; destructive?: boolean; review?: boolean; reviewTitle?: string;
   validate?: (data: FormData) => EditorError | undefined;
 };
 
@@ -233,7 +233,7 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
       {review && <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => { mutation.reset(); setReview(undefined); }}>Back to edit</Button>}
       <Button type="submit" form={formId} className={review ? 'col-span-2' : undefined}
         variant={editor.destructive ? 'destructive' : 'default'} disabled={mutation.isPending || fieldsBlocked}>
-        {mutation.isPending ? 'Saving…' : editor.review && !review ? 'Review assignment' : editor.label ?? 'Save changes'}
+        {mutation.isPending ? 'Saving…' : editor.review && !review ? (editor.reviewTitle ?? 'Review assignment') : editor.label ?? 'Save changes'}
       </Button>
     </div>
   }>
@@ -266,8 +266,8 @@ export function EditorDialog({ editor, close, onSaved }: { editor: Editor; close
           </div>;
         })}
       </fieldset>
-      {review && <section aria-label="Review assignment" className="rounded-lg border p-4">
-        <h3 className="mb-3 text-sm font-semibold">Review assignment</h3>
+      {review && <section aria-label={editor.reviewTitle ?? "Review assignment"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold">{editor.reviewTitle ?? "Review assignment"}</h3>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">{review.values.map(([label, value]) => <div key={label} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{value}</dd>
         </div>)}</dl>

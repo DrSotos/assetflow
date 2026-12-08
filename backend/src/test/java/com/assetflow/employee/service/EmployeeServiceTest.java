@@ -2,7 +2,6 @@ package com.assetflow.employee.service;
 
 import com.assetflow.asset.mapper.AssetMapper;
 import com.assetflow.asset.repository.AssetRepository;
-import com.assetflow.assignment.entity.AssignmentStatus;
 import com.assetflow.assignment.mapper.AssignmentMapper;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
@@ -16,19 +15,13 @@ import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.employee.mapper.EmployeeMapper;
 import com.assetflow.employee.repository.EmployeeRepository;
 import com.assetflow.exception.BusinessRuleException;
-import com.assetflow.license.entity.LicenseAssignment;
-import com.assetflow.license.entity.LicenseAssignmentStatus;
-import com.assetflow.license.entity.SoftwareLicense;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.LicenseAssignmentRepository;
-import com.assetflow.license.repository.SoftwareLicenseRepository;
 import com.assetflow.location.repository.LocationRepository;
 import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.Role;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
-import com.assetflow.user.repository.UserRepository;
-import com.assetflow.employee.service.DepartureAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -62,10 +54,6 @@ class EmployeeServiceTest {
     @Mock
     private LicenseAssignmentRepository licenseAssignmentRepository;
     @Mock
-    private SoftwareLicenseRepository softwareLicenseRepository;
-    @Mock
-    private UserRepository userRepository;
-    @Mock
     private AuditLogService auditLogService;
 
     private EmployeeService employeeService;
@@ -87,7 +75,6 @@ class EmployeeServiceTest {
                 org.mockito.Mockito.mock(DepartureAccess.class),
                 employeeRepository, departmentRepository, locationRepository,
                 assetRepository, assetAssignmentRepository, licenseAssignmentRepository,
-                softwareLicenseRepository, userRepository,
                 new EmployeeMapper(), new AssetMapper(props), new AssignmentMapper(),
                 new LicenseMapper(encryptionService, props), auditLogService
         );
@@ -116,50 +103,12 @@ class EmployeeServiceTest {
     }
 
     @Test
-    void shouldBlockDeactivatingEmployeeWithActiveAssetAssignments() {
+    void shouldRequireOffboardingForDeactivation() {
         when(employeeRepository.findByIdForUpdate(employee.getId())).thenReturn(Optional.of(employee));
-        when(assetAssignmentRepository.existsByEmployeeIdAndStatus(employee.getId(), AssignmentStatus.ACTIVE))
-                .thenReturn(true);
-
-        assertThatThrownBy(() -> employeeService.updateStatus(
-                employee.getId(),
-                new EmployeeStatusUpdateRequest(EmploymentStatus.INACTIVE, LocalDate.now()),
-                hrPrincipal, "127.0.0.1"))
+        assertThatThrownBy(() -> employeeService.updateStatus(employee.getId(),
+                new EmployeeStatusUpdateRequest(EmploymentStatus.INACTIVE, LocalDate.now()), hrPrincipal, "127.0.0.1"))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("active asset assignments");
-    }
-
-    @Test
-    void shouldRevokeActiveSoftwareLicensesWhenEmployeeIsDeactivated() {
-        SoftwareLicense license = new SoftwareLicense();
-        license.setId(UUID.randomUUID());
-        license.setSoftwareName("JetBrains");
-        license.setAllocatedSeats(3);
-
-        LicenseAssignment activeLic = new LicenseAssignment();
-        activeLic.setId(UUID.randomUUID());
-        activeLic.setLicense(license);
-        activeLic.setEmployee(employee);
-        activeLic.setStatus(LicenseAssignmentStatus.ACTIVE);
-
-        when(employeeRepository.findByIdForUpdate(employee.getId())).thenReturn(Optional.of(employee));
-        when(assetAssignmentRepository.existsByEmployeeIdAndStatus(employee.getId(), AssignmentStatus.ACTIVE))
-                .thenReturn(false);
-        when(licenseAssignmentRepository.findByEmployeeIdAndStatus(employee.getId(), LicenseAssignmentStatus.ACTIVE))
-                .thenReturn(List.of(activeLic));
-        when(userRepository.getReferenceById(hrUser.getId())).thenReturn(hrUser);
-        when(softwareLicenseRepository.findByIdForUpdate(license.getId())).thenReturn(Optional.of(license));
-        when(employeeRepository.save(employee)).thenReturn(employee);
-        when(assetRepository.findByCurrentEmployeeId(employee.getId())).thenReturn(List.of());
-
-        var result = employeeService.updateStatus(
-                employee.getId(),
-                new EmployeeStatusUpdateRequest(EmploymentStatus.INACTIVE, LocalDate.now()),
-                hrPrincipal, "127.0.0.1"
-        );
-
-        assertThat(result.employmentStatus()).isEqualTo(EmploymentStatus.INACTIVE);
-        assertThat(activeLic.getStatus()).isEqualTo(LicenseAssignmentStatus.REVOKED);
-        assertThat(license.getAllocatedSeats()).isEqualTo(2);
+                .hasMessageContaining("Use employee offboarding");
+        assertThat(employee.getEmploymentStatus()).isEqualTo(EmploymentStatus.ACTIVE);
     }
 }

@@ -35,7 +35,7 @@ export function OffboardingProfile({ checklist, mayStart }: { checklist: Offboar
     <Checklist row={checklist} setEditor={setEditor} />
     <div className="flex flex-wrap gap-2">
       {canStart && <Button onClick={() => setEditor({
-        title: 'Start offboarding', label: 'Schedule offboarding', review: true,
+        title: 'Start offboarding', label: 'Schedule offboarding', review: true, reviewTitle: 'Review offboarding',
         fields: [{ name: 'departureDate', label: 'Departure date', type: 'date', required: true }],
         message: 'A departure date of today or earlier applies the access cutoff immediately.',
         submit: data => offboardingService.start(checklist.employeeId, read(data, 'departureDate')),

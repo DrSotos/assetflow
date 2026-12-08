@@ -145,9 +145,10 @@ public class AssetController {
     @Operation(summary = "Get maintenance history for an asset")
     public ResponseEntity<PageResponse<MaintenanceResponse>> getAssetMaintenance(
             @PathVariable UUID id,
-            @PageableDefault(size = 20) Pageable pageable
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal UserPrincipal actor
     ) {
-        return ResponseEntity.ok(assetService.findMaintenanceHistory(id, pageable));
+        return ResponseEntity.ok(assetService.findMaintenanceHistory(id, pageable, actor));
     }
 
     @GetMapping("/export")

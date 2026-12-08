@@ -279,7 +279,8 @@ public class SoftwareLicenseService {
         if (!licenseRepository.existsById(licenseId)) {
             throw new ResourceNotFoundException("SoftwareLicense", licenseId);
         }
-        var eligible = EmployeeSpecifications.withFilters(search, null, EmploymentStatus.ACTIVE)
+        var eligible = EmployeeSpecifications.withFilters(search, null, null)
+                .and(departureAccess.eligibleEmployees())
                 .and((employee, query, cb) -> {
                     var activeAllocation = query.subquery(UUID.class);
                     var allocation = activeAllocation.from(LicenseAssignment.class);

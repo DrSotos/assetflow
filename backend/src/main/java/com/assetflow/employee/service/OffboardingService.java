@@ -19,11 +19,13 @@ import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -97,7 +99,7 @@ public class OffboardingService {
         return checklist(employee, offboarding, true);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void process(UUID employeeId) {
         lockEmployee(employeeId);
         offboardings.findByEmployeeIdAndCancelledAtIsNull(employeeId).ifPresent(this::advance);
@@ -111,17 +113,23 @@ public class OffboardingService {
         UUID employeeId = employee.getId();
         if (offboarding.getCutoffAt() == null) {
             Instant now = Instant.now();
-            String previousStatus = employee.getEmploymentStatus().name();
+            Map<String, Object> before = new LinkedHashMap<>();
+            Map<String, Object> after = new LinkedHashMap<>();
+            before.put("employmentStatus", employee.getEmploymentStatus().name());
+            after.put("employmentStatus", "INACTIVE");
+            after.put("terminatedAt", offboarding.getDepartureDate().toString());
+            after.put("offboardingId", offboarding.getId().toString());
             users.findByEmployeeId(employeeId).ifPresent(user -> {
+                before.put("accountEnabled", user.isEnabled());
+                after.put("accountEnabled", false);
+                after.put("accountId", user.getId().toString());
                 user.setEnabled(false);
                 refreshTokens.revokeAllActiveByUserId(user.getId(), now);
             });
             employee.setEmploymentStatus(EmploymentStatus.INACTIVE);
             employee.setTerminatedAt(offboarding.getDepartureDate());
             offboarding.setCutoffAt(now);
-            record(offboarding, null, "OFFBOARDING_ACCESS_CUTOFF", "Applied employee departure cutoff",
-                    Map.of("employmentStatus", previousStatus),
-                    Map.of("employmentStatus", "INACTIVE", "terminatedAt", employee.getTerminatedAt().toString()), null);
+            record(offboarding, null, "OFFBOARDING_ACCESS_CUTOFF", "Applied employee departure cutoff", before, after, null);
         }
         if (!assignments.existsByEmployeeIdAndStatus(employeeId, AssignmentStatus.ACTIVE)
                 && !allocations.existsByEmployeeIdAndStatus(employeeId, LicenseAssignmentStatus.ACTIVE)) {

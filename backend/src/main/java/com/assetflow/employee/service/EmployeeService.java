@@ -4,7 +4,6 @@ import com.assetflow.asset.dto.AssetResponse;
 import com.assetflow.asset.mapper.AssetMapper;
 import com.assetflow.asset.repository.AssetRepository;
 import com.assetflow.assignment.dto.AssignmentResponse;
-import com.assetflow.assignment.entity.AssignmentStatus;
 import com.assetflow.assignment.mapper.AssignmentMapper;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
@@ -24,26 +23,17 @@ import com.assetflow.exception.ConflictException;
 import com.assetflow.exception.ForbiddenException;
 import com.assetflow.exception.ResourceNotFoundException;
 import com.assetflow.license.dto.LicenseAssignmentResponse;
-import com.assetflow.license.entity.LicenseAssignment;
-import com.assetflow.license.entity.LicenseAssignmentStatus;
-import com.assetflow.license.entity.SoftwareLicense;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.LicenseAssignmentRepository;
-import com.assetflow.license.repository.SoftwareLicenseRepository;
 import com.assetflow.location.entity.Location;
 import com.assetflow.location.repository.LocationRepository;
 import com.assetflow.security.UserPrincipal;
-import com.assetflow.user.entity.User;
-import com.assetflow.user.repository.UserRepository;
-import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -62,8 +52,6 @@ public class EmployeeService {
     private final AssetRepository assetRepository;
     private final AssetAssignmentRepository assetAssignmentRepository;
     private final LicenseAssignmentRepository licenseAssignmentRepository;
-    private final SoftwareLicenseRepository softwareLicenseRepository;
-    private final UserRepository userRepository;
     private final EmployeeMapper employeeMapper;
     private final AssetMapper assetMapper;
     private final AssignmentMapper assignmentMapper;
@@ -75,10 +63,14 @@ public class EmployeeService {
             String search,
             UUID departmentId,
             EmploymentStatus status,
+            boolean assignable,
             Pageable pageable
     ) {
-        Page<Employee> page = employeeRepository.findAll(
-                EmployeeSpecifications.withFilters(search, departmentId, status), pageable);
+        var filters = EmployeeSpecifications.withFilters(search, departmentId, status);
+        if (assignable) {
+            filters = filters.and(departureAccess.eligibleEmployees());
+        }
+        Page<Employee> page = employeeRepository.findAll(filters, pageable);
 
         Map<UUID, Long> assetCounts = new HashMap<>();
         List<UUID> employeeIds = page.getContent().stream().map(Employee::getId).toList();
@@ -201,13 +193,9 @@ public class EmployeeService {
         EmploymentStatus targetStatus = request.status();
 
         if (targetStatus == EmploymentStatus.INACTIVE) {
-            if (assetAssignmentRepository.existsByEmployeeIdAndStatus(id, AssignmentStatus.ACTIVE)) {
-                throw new BusinessRuleException(
-                        "Cannot deactivate an employee with active asset assignments. Return or transfer assigned equipment first.");
-            }
-            revokeActiveLicensesOnTermination(employee, actor, clientIp);
-            employee.setTerminatedAt(request.terminatedAt() != null ? request.terminatedAt() : LocalDate.now());
-        } else if (previousStatus == EmploymentStatus.INACTIVE) {
+            throw new BusinessRuleException("Use employee offboarding to set a departure date");
+        }
+        if (previousStatus == EmploymentStatus.INACTIVE) {
             employee.setTerminatedAt(null);
         }
 
@@ -255,39 +243,6 @@ public class EmployeeService {
                 licenseAssignmentRepository.findByEmployeeIdOrderByAssignedAtDesc(employeeId, pageable),
                 licenseMapper::toAssignmentResponse
         );
-    }
-
-    private void revokeActiveLicensesOnTermination(Employee employee, UserPrincipal actor, String clientIp) {
-        List<LicenseAssignment> activeAllocations = licenseAssignmentRepository
-                .findByEmployeeIdAndStatus(employee.getId(), LicenseAssignmentStatus.ACTIVE);
-        if (activeAllocations.isEmpty()) {
-            return;
-        }
-
-        User actorUser = userRepository.getReferenceById(actor.getId());
-        Instant now = Instant.now();
-
-        for (LicenseAssignment allocation : activeAllocations) {
-            SoftwareLicense license = softwareLicenseRepository.findByIdForUpdate(allocation.getLicense().getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("SoftwareLicense", allocation.getLicense().getId()));
-
-            allocation.setStatus(LicenseAssignmentStatus.REVOKED);
-            allocation.setRevokedAt(now);
-            allocation.setRevokedByUser(actorUser);
-            licenseAssignmentRepository.save(allocation);
-
-            if (license.getAllocatedSeats() > 0) {
-                license.setAllocatedSeats(license.getAllocatedSeats() - 1);
-                softwareLicenseRepository.save(license);
-            }
-
-            auditLogService.record(
-                    actor.getId(), actor.getUsername(), "LICENSE_REVOKED", "SOFTWARE_LICENSE", license.getId(),
-                    "Automatically revoked license " + license.getSoftwareName()
-                            + " upon deactivation of employee " + employee.getEmployeeCode(),
-                    null, Map.of("employeeId", employee.getId().toString()), clientIp
-            );
-        }
     }
 
     private void enforceEmployeeReadAccess(UUID targetEmployeeId, UserPrincipal currentUser) {

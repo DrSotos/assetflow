@@ -114,7 +114,7 @@ function RequestRecord({ row }: { row: ItRequest }) {
     };
   }
   const fulfillment: Editor = {
-    title: 'Fulfill request', label: equipment ? 'Assign equipment' : 'Allocate seat', review: true,
+    title: 'Fulfill request', label: equipment ? 'Assign equipment' : 'Allocate seat', review: true, reviewTitle: 'Review fulfillment',
     fields: [
       lookupField('resourceId', equipment ? 'Available asset' : 'Available license seat',
         equipment ? 'available-assets' : 'available-license-seats',

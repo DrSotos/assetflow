@@ -6,6 +6,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -18,11 +21,20 @@ public class OffboardingScheduler {
     @Scheduled(fixedDelay = 30_000)
     public void processDueDepartures() {
         for (var employeeId : offboardings.findDueEmployeeIds(businessDate.today())) {
-            try {
-                service.process(employeeId);
-            } catch (RuntimeException ex) {
-                log.error("Could not process offboarding for employee {}", employeeId, ex);
-            }
+            process(employeeId);
+        }
+    }
+
+    @TransactionalEventListener
+    public void checklistChanged(DepartureAccess.ChecklistChanged event) {
+        process(event.employeeId());
+    }
+
+    private void process(UUID employeeId) {
+        try {
+            service.process(employeeId);
+        } catch (RuntimeException ex) {
+            log.error("Could not process offboarding for employee {}", employeeId, ex);
         }
     }
 }

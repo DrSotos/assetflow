@@ -100,7 +100,7 @@ export function assetLookup(status?: AssetStatus) {
 }
 
 export function employeeLookup(active = false) {
-  return (search: string, page: number) => employeeService.list({ search, page, status: active ? 'ACTIVE' : undefined })
+  return (search: string, page: number) => employeeService.list({ search, page, status: active ? 'ACTIVE' : undefined, assignable: active || undefined })
     .then(result => display(result, row => `${row.fullName} · ${row.employeeCode}`));
 }
 

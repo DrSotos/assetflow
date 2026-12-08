@@ -4,7 +4,6 @@ import com.assetflow.asset.dto.AssetResponse;
 import com.assetflow.assignment.dto.AssignmentResponse;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.employee.dto.EmployeeRequest;
-import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.employee.dto.EmployeeResponse;
 import com.assetflow.employee.dto.EmployeeStatusUpdateRequest;
 import com.assetflow.employee.entity.EmploymentStatus;
@@ -53,9 +52,10 @@ public class EmployeeController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) UUID departmentId,
             @RequestParam(required = false) EmploymentStatus status,
+            @RequestParam(defaultValue = "false") boolean assignable,
             @PageableDefault(size = 20, sort = "lastName", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, pageable));
+        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, assignable, pageable));
     }
 
     @GetMapping("/{id}")
@@ -100,16 +100,13 @@ public class EmployeeController {
 
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAuthority('EMPLOYEE_LEAVE')")
-    @Operation(summary = "Update employee employment status (ACTIVE, INACTIVE, ON_LEAVE)")
+    @Operation(summary = "Change employee leave status")
     public ResponseEntity<EmployeeResponse> updateStatus(
             @PathVariable UUID id,
             @Valid @RequestBody EmployeeStatusUpdateRequest request,
             @AuthenticationPrincipal UserPrincipal actor,
             HttpServletRequest httpRequest
     ) {
-        if (request.status() == EmploymentStatus.INACTIVE) {
-            throw new BusinessRuleException("Use employee offboarding to set a departure date");
-        }
         String clientIp = SecurityContextHelper.extractClientIp(httpRequest);
         return ResponseEntity.ok(employeeService.updateStatus(id, request, actor, clientIp));
     }
