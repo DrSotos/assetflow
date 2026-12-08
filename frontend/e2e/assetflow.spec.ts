@@ -17,6 +17,18 @@ async function signIn(page: Page, username: string, password = demoPassword) {
   await button(page, 'Sign in').click();
 }
 
+async function signInAfterRateLimit(target: Page, username: string) {
+  // All browser tests share the same gateway IP and the API's 60-second auth window.
+  await expect.poll(async () => {
+    const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
+      && response.request().method() === 'POST');
+    await signIn(target, username);
+    const response = await completed;
+    if (response.status() !== 429) expect(response.status()).toBe(200);
+    return response.status();
+  }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
+}
+
 async function submitDialog(page: Page, label = 'Save changes') {
   await dialog(page).getByRole('button', { name: label, exact: true }).click();
   await expect(dialog(page)).toBeHidden();
@@ -883,17 +895,6 @@ test('asset audits show warranty and notes changes and equipment links restore t
 
 test('new employee workflows support keyboard use across phone, tablet and desktop', async ({ page, browser }) => {
   test.setTimeout(150_000);
-  async function signInAfterRateLimit(target: Page, username: string) {
-    // All browser tests share the same gateway IP and the API's 60-second auth window.
-    await expect.poll(async () => {
-      const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
-        && response.request().method() === 'POST');
-      await signIn(target, username);
-      const response = await completed;
-      if (response.status() !== 429) expect(response.status()).toBe(200);
-      return response.status();
-    }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
-  }
   const expectFit = async (target: Page) => expect.poll(() => target.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
@@ -989,4 +990,39 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
   } finally {
     await phone.close();
   }
+});
+
+test('workspace keeps role-specific workflows and global search available', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto('/assignments');
+  await signInAfterRateLimit(page, 'it.admin');
+  await expect(button(page, 'Assign equipment')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Offboarding' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+  await button(page, 'Search workspace').click();
+  await dialog(page).getByRole('textbox', { name: 'Search workspace' }).fill('Elena');
+  await dialog(page).getByRole('link', { name: /Elena Papadopoulou/ }).click();
+  await expect(heading(page, 'Elena Papadopoulou')).toBeVisible();
+  await expect(button(page, 'Start offboarding')).toHaveCount(0);
+
+  const profile = page.url();
+  await button(page, 'Sign out').click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  await page.goto(profile);
+  await signInAfterRateLimit(page, 'hr');
+  await expect(button(page, 'Start offboarding')).toBeVisible();
+  await expect(button(page, 'Change status')).toBeVisible();
+  await page.goto('/assignments');
+  await expect(heading(page, 'Assignments')).toBeVisible();
+  await expect(button(page, 'Assign equipment')).toHaveCount(0);
+
+  await button(page, 'Sign out').click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  await page.goto('/maintenance');
+  await signInAfterRateLimit(page, 'tech');
+  await expect(button(page, 'Report issue')).toBeVisible();
+  await page.goto('/offboarding');
+  await expect(heading(page, 'Access restricted')).toBeVisible();
 });

@@ -46,7 +46,7 @@ export class ApiClient {
   post<T>(path: string, body?: unknown, options?: Options) { return this.request<T>('POST', path, body, options); }
   put<T>(path: string, body: unknown) { return this.request<T>('PUT', path, body); }
   patch<T>(path: string, body?: unknown) { return this.request<T>('PATCH', path, body); }
-  delete<T>(path: string) { return this.request<T>('DELETE', path); }
+  delete<T>(path: string) { return this.request<T>('DELETE', path, undefined); }
 
   private send<T>(method: string, path: string, body: unknown, options: Options, token?: string | null) {
     const params = Object.fromEntries(Object.entries(options.params ?? {}).map(([key, value]) => [key, String(value)]));
@@ -121,7 +121,7 @@ export class ApiClient {
         throw error;
       }
     };
-    const promise = (navigator.locks ? navigator.locks.request(REFRESH, rotate) : rotate()).finally(() => {
+    const promise = Promise.resolve(navigator.locks ? navigator.locks.request(REFRESH, rotate) : rotate()).finally(() => {
       if (this.refreshInFlight?.promise === promise) this.refreshInFlight = undefined;
     });
     this.refreshInFlight = { generation, promise };
