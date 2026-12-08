@@ -17,6 +17,7 @@ const icons: Record<string, string> = {
   menu: 'M4 6h16 M4 12h16 M4 18h16',
   moon: 'M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10z',
   sun: 'M12 2v2 M12 20v2 M2 12h2 M20 12h2 M5 5l2 2 M17 17l2 2 M19 5l-2 2 M7 17l-2 2 M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0z',
+  login: 'M10 17l5-5-5-5 M15 12H3 M13 3h8v18h-8',
   logout: 'M10 17l5-5-5-5 M15 12H3 M13 3h8v18h-8',
 };
 @Component({

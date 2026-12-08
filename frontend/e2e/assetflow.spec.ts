@@ -305,6 +305,20 @@ test('two tabs share one successful refresh and sign-out returns to sign-in', as
   expect(refreshRequests).toBe(2);
   await secondTab.close();
 
+  const pendingProfile = Promise.withResolvers<void>();
+  await page.route('**/api/v1/auth/me', async route => {
+    await pendingProfile.promise;
+    await route.continue();
+  }, { times: 1 });
+  await page.goto('/dashboard?source=session#inventory');
+  try {
+    await expect(button(page, 'Sign in')).toBeEnabled({ timeout: 10_000 });
+  } finally {
+    pendingProfile.resolve();
+  }
+  await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\?source=session#inventory$/);
+
   await button(page, 'Sign out').click();
   await expect(heading(page, 'Sign in')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'))).toBeNull();
