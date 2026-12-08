@@ -23,6 +23,7 @@ export type OffboardingChecklist = {
   status?: OffboardingStatus;
   departureType?: DepartureType;
   notes?: string;
+  departureDetailsSupported?: boolean;
   businessDate: string;
   cutoffAt?: string;
   cancelledAt?: string;

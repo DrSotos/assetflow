@@ -47,17 +47,26 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
     ['Linked account', row.account ? `${row.account.username} (${row.account.enabled ? 'enabled' : 'disabled'})` : 'No linked account'],
     ['Account action', 'AssetFlow disables access on the departure date'],
   );
-  if (row.id && row.status) {
-    details.push(['Departure date', formatDate(row.departureDate)], ['Offboarding status', badge(row.status)]);
-    if (!queue && seesHrDetails(workspace)) {
+  if (row.id) {
+    const status = row.status ?? (row.cancelledAt ? 'CANCELLED' : row.completedAt ? 'COMPLETED' : row.cutoffAt ? 'IN_PROGRESS' : 'SCHEDULED');
+    details.push(['Departure date', formatDate(row.departureDate)], ['Offboarding status', badge(status)]);
+    if (!queue && row.departureDetailsSupported && seesHrDetails(workspace)) {
       details.push(['Departure type', departureLabel(row.departureType)], ['Departure notes', row.notes ?? 'Not recorded']);
     }
   }
 
   const actions: Action[] = [];
   if (queue) actions.push({ label: 'View employee profile', to: '/employees/' + row.employeeId });
-  if (!queue) actions.push({ ...historyAction, to: '/offboarding/history?employeeId=' + row.employeeId });
-  if (canStart) actions.push(action('Start offboarding', () => workspace.edit(departureEditor(workspace, row.employeeId)), 'primary'));
+  if (!queue && row.departureDetailsSupported) {
+    actions.push({ ...historyAction, to: '/offboarding/history?employeeId=' + row.employeeId });
+  }
+  if (canStart) {
+    if (row.departureDetailsSupported) {
+      actions.push(action('Start offboarding', () => workspace.edit(departureEditor(workspace, row.employeeId)), 'primary'));
+    } else {
+      details.push(['Start offboarding', 'The offboarding service is updating. Refresh the profile before scheduling this departure.']);
+    }
+  }
   if (canCancel) actions.push(action('Cancel offboarding', () => workspace.edit({
     title: 'Cancel offboarding', fields: [], destructive: true, label: 'Cancel offboarding',
     message: 'Cancel the scheduled departure and access cutoff?',

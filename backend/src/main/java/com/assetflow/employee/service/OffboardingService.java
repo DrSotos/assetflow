@@ -50,7 +50,8 @@ public class OffboardingService {
     public enum Status { SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED }
     public record Checklist(UUID employeeId, String employeeName, UUID id, LocalDate departureDate,
                             Status status, DepartureType departureType, String notes,
-                            LocalDate businessDate, Instant cutoffAt, Instant cancelledAt, Instant completedAt,
+                            boolean departureDetailsSupported, LocalDate businessDate,
+                            Instant cutoffAt, Instant cancelledAt, Instant completedAt,
                             Account account, List<Item> equipment, List<Item> licenses) {}
     public record HistoryEntry(UUID id, UUID employeeId, String employeeName, LocalDate departureDate,
                                Status status, Instant closedAt, DepartureType departureType, String notes) {}
@@ -177,7 +178,7 @@ public class OffboardingService {
                 offboarding == null ? null : offboarding.getDepartureDate(), status(offboarding),
                 privateDetails && offboarding != null ? offboarding.getDepartureType() : null,
                 privateDetails && offboarding != null ? offboarding.getDepartureNotes() : null,
-                businessDate.today(),
+                true, businessDate.today(),
                 offboarding == null ? null : offboarding.getCutoffAt(),
                 offboarding == null ? null : offboarding.getCancelledAt(),
                 offboarding == null ? null : offboarding.getCompletedAt(), account, equipment, licenses);
