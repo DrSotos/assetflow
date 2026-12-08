@@ -34,6 +34,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,6 +125,12 @@ class EmployeeOperationsIntegrationTest {
         read("/audit-logs", hr, 403);
         read("/users", it, 403);
         read("/roles", superAdmin, 200);
+        JsonNode profileBefore = read(profile, hr, 200);
+        JsonNode edited = send(put(profile), hr, 200, Map.of("employeeCode", profileBefore.path("employeeCode").asText(),
+                "firstName", "Workflow", "lastName", profileBefore.path("lastName").asText(),
+                "workEmail", profileBefore.path("workEmail").asText(), "departmentId", department,
+                "jobTitle", "Updated QA role", "hireDate", "2025-01-15"));
+        assertThat(edited.path("jobTitle").asText()).isEqualTo("Updated QA role");
         send(patch(profile + "/status"), hr, 200, Map.of("status", "ON_LEAVE"));
         send(patch(profile + "/status"), it, 403, Map.of("status", "ACTIVE"));
         send(patch(profile + "/status"), hr, 200, Map.of("status", "ACTIVE"));
@@ -144,6 +152,7 @@ class EmployeeOperationsIntegrationTest {
 
         clock.date = TODAY.plusDays(2);
         read("/auth/me", employeeSession, 401);
+        assertThat(ids(read("/employees?assignable=true", it, 200).path("content"))).doesNotContain(employee);
         send(post(flow + "/" + scheduled + "/cancel"), hr, 409, null);
         departures.processDueDepartures();
         departures.processDueDepartures();
@@ -215,9 +224,9 @@ class EmployeeOperationsIntegrationTest {
         read("/employees/" + otherEmployee, reporter, 403);
         send(post(request + "/decision"), reporter, 403, Map.of("accepted", true));
         send(post(request + "/decision"), tech, 403, Map.of("accepted", true));
-        JsonNode accepted = send(post(request + "/decision"), it, 200, Map.of("accepted", true));
+        assertThat(postTwice(request + "/decision", it, Map.of("accepted", true))).containsExactlyInAnyOrder(200, 409);
+        JsonNode accepted = read(request, reporter, 200);
         assertThat(accepted.path("status").asText()).isEqualTo("ACCEPTED");
-        send(post(request + "/decision"), it, 409, Map.of("accepted", true));
         assertThat(read("/assets/" + asset + "/maintenance", it, 200).path("totalElements").asInt()).isEqualTo(1);
         assertThat(read("/assets/" + asset, it, 200).path("status").asText()).isEqualTo("IN_REPAIR");
         String maintenanceId = accepted.path("maintenanceId").asText();
@@ -240,6 +249,18 @@ class EmployeeOperationsIntegrationTest {
         send(post(ticket + "/complete"), otherTech, 403, Map.of("postRepairCondition", "GOOD"));
         send(post(ticket + "/complete"), tech, 200, Map.of("postRepairCondition", "GOOD"));
         assertThat(read(request, reporter, 200).path("maintenanceStatus").asText()).isEqualTo("COMPLETED");
+        String rejected = send(post("/requests/problems"), reporter, 201, report).path("id").asText();
+        send(post("/requests/" + rejected + "/decision"), it, 200, Map.of("accepted", false, "reason", "Duplicate report"));
+        assertThat(read("/requests/" + rejected, reporter, 200).path("status").asText()).isEqualTo("REJECTED");
+        assertThat(read("/assets/" + asset + "/maintenance", it, 200).path("totalElements").asInt()).isEqualTo(1);
+
+        String techAsset = asset();
+        send(post("/maintenance"), tech, 403, Map.of("assetId", techAsset, "issueTitle", "Technician report",
+                "issueDescription", "Existing reporting flow", "priority", "MEDIUM", "assignedTechnicianId", otherTech.id()));
+        JsonNode technicianReport = send(post("/maintenance"), tech, 201, Map.of("assetId", techAsset,
+                "issueTitle", "Technician report", "issueDescription", "Existing reporting flow",
+                "priority", "MEDIUM", "assignedTechnicianId", tech.id()));
+        read("/maintenance/" + technicianReport.path("id").asText(), tech, 200);
     }
 
     @Test
@@ -270,8 +291,8 @@ class EmployeeOperationsIntegrationTest {
         String softwareRequest = "/requests/" + software;
         send(post(softwareRequest + "/decision"), it, 200, Map.of("accepted", true, "reason", "Approved for work"));
         assertThat(read("/licenses/" + license, it, 200).path("availableSeats").asInt()).isEqualTo(1);
-        send(post(softwareRequest + "/fulfill"), it, 200, Map.of("resourceId", license));
-        send(post(softwareRequest + "/fulfill"), it, 409, Map.of("resourceId", license));
+        assertThat(postTwice(softwareRequest + "/fulfill", it, Map.of("resourceId", license)))
+                .containsExactlyInAnyOrder(200, 409);
         assertThat(read(softwareRequest, owner, 200).path("status").asText()).isEqualTo("FULFILLED");
         assertThat(read("/licenses/" + license, it, 200).path("allocatedSeats").asInt()).isEqualTo(1);
 
@@ -389,7 +410,23 @@ class EmployeeOperationsIntegrationTest {
         return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1" + path);
     }
 
+    private List<Integer> postTwice(String path, Session session, Map<String, ?> body) throws Exception {
+        Callable<Integer> operation = () -> mvc.perform(configure(post(path), session, body))
+                .andReturn().getResponse().getStatus();
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var results = executor.invokeAll(List.of(operation, operation));
+            return List.of(results.get(0).get(), results.get(1).get());
+        }
+    }
+
     private JsonNode send(MockHttpServletRequestBuilder request, Session session, int expected, Map<String, ?> body) throws Exception {
+        String content = mvc.perform(configure(request, session, body)).andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(content);
+    }
+
+    private MockHttpServletRequestBuilder configure(MockHttpServletRequestBuilder request, Session session,
+            Map<String, ?> body) throws Exception {
         if (session != null) request.header(AUTHORIZATION, "Bearer " + session.access());
         if (body != null) request.contentType(APPLICATION_JSON).content(json.writeValueAsString(body));
         // Authentication fixtures use separate IPs so the production rate limit stays enabled.
@@ -397,8 +434,7 @@ class EmployeeOperationsIntegrationTest {
             req.setRemoteAddr("qa-" + code().toLowerCase(Locale.ROOT));
             return req;
         });
-        String content = mvc.perform(request).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
-        return json.readTree(content);
+        return request;
     }
 
     private List<String> ids(JsonNode rows) {
