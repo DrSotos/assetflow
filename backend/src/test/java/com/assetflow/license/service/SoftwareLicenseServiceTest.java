@@ -23,6 +23,7 @@ import com.assetflow.user.entity.Role;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -73,6 +74,7 @@ class SoftwareLicenseServiceTest {
         ReflectionTestUtils.invokeMethod(encryptionService, "init");
 
         licenseService = new SoftwareLicenseService(
+                org.mockito.Mockito.mock(DepartureAccess.class),
                 licenseRepository, licenseAssignmentRepository, employeeRepository, userRepository,
                 encryptionService, new LicenseMapper(encryptionService, props),
                 auditLogService, notificationService, props
@@ -113,6 +115,7 @@ class SoftwareLicenseServiceTest {
     @Test
     void shouldRejectAllocationWhenSeatCapacityIsFull() {
         license.setAllocatedSeats(2);
+        when(employeeRepository.findByIdForUpdate(employee.getId())).thenReturn(Optional.of(employee));
         when(licenseRepository.findByIdForUpdate(license.getId())).thenReturn(Optional.of(license));
 
         assertThatThrownBy(() -> licenseService.assign(
@@ -124,6 +127,7 @@ class SoftwareLicenseServiceTest {
     @Test
     void shouldRejectAllocationWhenLicenseIsExpired() {
         license.setExpirationDate(LocalDate.now().minusDays(1));
+        when(employeeRepository.findByIdForUpdate(employee.getId())).thenReturn(Optional.of(employee));
         when(licenseRepository.findByIdForUpdate(license.getId())).thenReturn(Optional.of(license));
 
         assertThatThrownBy(() -> licenseService.assign(
@@ -135,7 +139,7 @@ class SoftwareLicenseServiceTest {
     @Test
     void shouldIncrementAllocatedSeatsOnSuccessfulAssignment() {
         when(licenseRepository.findByIdForUpdate(license.getId())).thenReturn(Optional.of(license));
-        when(employeeRepository.findWithDetailsById(employee.getId())).thenReturn(Optional.of(employee));
+        when(employeeRepository.findByIdForUpdate(employee.getId())).thenReturn(Optional.of(employee));
         when(licenseAssignmentRepository.existsByLicenseIdAndEmployeeIdAndStatus(
                 license.getId(), employee.getId(), LicenseAssignmentStatus.ACTIVE)).thenReturn(false);
         when(userRepository.getReferenceById(actorUser.getId())).thenReturn(actorUser);

@@ -52,7 +52,9 @@ erDiagram
 | Retirement and deletion | Active assignments and repairs prevent retirement. An asset with assignment or maintenance history cannot be deleted. |
 | Maintenance | Creating a request sets the asset to `IN_REPAIR`. Completion records its condition. Completion or cancellation can restore its availability or assignment state when the last active repair ends. |
 | License allocation | A license must be active and within its validity period, with an available seat. An active employee can hold at most one active allocation for a given license. Revocation frees a seat and retains history. |
-| Employee deactivation | Active equipment assignments must be resolved first. License allocations are revoked when employment is deactivated. |
+| Employee offboarding | A departure date cuts off account access and new equipment or license assignments. The checklist stays open until IT returns or transfers active equipment and revokes remaining license seats. |
+| IT requests | Employees submit and track their own requests. IT acceptance opens one repair ticket for a problem report. An approved equipment or software request is fulfilled by a separate assignment or allocation. |
+| Overdue returns | An active assignment becomes overdue after its expected return date in the business timezone. IT can extend the due date. Each overdue assignment and due date produces one reminder per recipient. |
 | Audit and notifications | Business events record audit entries. Notifications are scoped to their recipient. |
 
-The five seeded roles are `SUPER_ADMIN`, `IT_ADMIN`, `IT_TECHNICIAN`, `HR_MANAGER` and `EMPLOYEE`. The [role-permission migration](../backend/src/main/resources/db/migration/V2__seed_reference_data.sql) is the source of truth for permissions. User-account administration is restricted to super admins.
+The five seeded roles are `SUPER_ADMIN`, `IT_ADMIN`, `IT_TECHNICIAN`, `HR_MANAGER` and `EMPLOYEE`. Flyway migrations define role permissions. The API also enforces ownership of self-service requests and scopes technician access to assigned maintenance. User-account administration is restricted to super admins.

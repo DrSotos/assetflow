@@ -88,6 +88,7 @@ class MaintenanceServiceTest {
         record.setIssueTitle("Power board failure");
         record.setIssueDescription("No power");
         record.setReportedByUser(tech);
+        record.setAssignedTechnician(tech);
         record.setReportedDate(LocalDate.now().minusDays(2));
         record.setStatus(MaintenanceStatus.IN_PROGRESS);
         record.setPriority(MaintenancePriority.HIGH);
@@ -158,6 +159,7 @@ class MaintenanceServiceTest {
         last.setStatus(MaintenanceStatus.REPORTED);
         last.setAsset(asset);
         last.setReportedByUser(record.getReportedByUser());
+        last.setAssignedTechnician(record.getAssignedTechnician());
         when(maintenanceRepository.findAssetIdById(last.getId())).thenReturn(Optional.of(asset.getId()));
         when(maintenanceRepository.findWithDetailsById(last.getId())).thenReturn(Optional.of(last));
         when(maintenanceRepository.existsByAssetIdAndIdNotAndStatusIn(

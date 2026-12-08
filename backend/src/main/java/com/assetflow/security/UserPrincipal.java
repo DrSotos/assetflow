@@ -54,6 +54,10 @@ public class UserPrincipal implements UserDetails {
     }
 
     public static UserPrincipal from(User user) {
+        return from(user, true);
+    }
+
+    public static UserPrincipal from(User user, boolean departureAllowsAccess) {
         Set<RoleName> roleNames = new HashSet<>();
         Set<String> permissionCodes = new HashSet<>();
         Set<GrantedAuthority> grantedAuthorities = new HashSet<>();
@@ -73,7 +77,7 @@ public class UserPrincipal implements UserDetails {
                 user.getEmail(),
                 user.getPasswordHash(),
                 user.getEmployeeId(),
-                user.isEnabled(),
+                user.isEnabled() && departureAllowsAccess,
                 user.isLocked(),
                 roleNames,
                 permissionCodes,

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { assetService, departmentService, employeeService, locationService, userService } from '@/services/domainServices';
+import { assetService, departmentService, employeeService, locationService, maintenanceService, licenseService } from '@/services/domainServices';
 import { extractErrorMessage } from '@/services/apiClient';
 import type { AssetStatus, PageResponse } from '@/types/api';
 import type { Field, Option } from './Records';
@@ -100,10 +100,14 @@ export function assetLookup(status?: AssetStatus) {
 }
 
 export function employeeLookup(active = false) {
-  return (search: string, page: number) => employeeService.list({ search, page, status: active ? 'ACTIVE' : undefined })
+  return (search: string, page: number) => employeeService.list({ search, page, status: active ? 'ACTIVE' : undefined, assignable: active || undefined })
     .then(result => display(result, row => `${row.fullName} · ${row.employeeCode}`));
 }
 
+export const availableLicenseLookup: LookupPage = (search, page) =>
+  licenseService.list({ search, page, available: true }).then(result =>
+    display(result, row => `${row.softwareName} (${row.availableSeats} available)`));
+
 export const departmentLookup: LookupPage = (search, page) => departmentService.list({ search, page }).then(result => display(result, row => row.name));
 export const locationLookup: LookupPage = (search, page) => locationService.list({ search, page }).then(result => display(result, row => row.name));
-export const technicianLookup: LookupPage = (search, page) => userService.list({ search, page, role: 'IT_TECHNICIAN' }).then(result => display(result, row => row.username));
+export const technicianLookup: LookupPage = (search, page) => maintenanceService.technicians(search, page).then(result => display(result, row => row.username));

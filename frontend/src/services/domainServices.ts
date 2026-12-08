@@ -118,7 +118,7 @@ export interface EmployeePayload {
 }
 
 export const employeeService = {
-  list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | '' }) =>
+  list: (params: { page?: number; size?: number; search?: string; departmentId?: string; status?: EmploymentStatus | ''; assignable?: boolean }) =>
     apiClient
       .get<PageResponse<EmployeeResponse>>('/employees', { params: cleanParams(params) })
       .then((r) => r.data),
@@ -144,6 +144,10 @@ export const assignmentService = {
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments', { params: { page, size } }).then((r) => r.data),
   listActive: (page = 0, size = 20) =>
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments/active', { params: { page, size } }).then((r) => r.data),
+  listOverdue: (page = 0, size = 20) =>
+    apiClient.get<PageResponse<AssignmentResponse>>('/assignments/overdue', { params: { page, size } }).then(r => r.data),
+  extend: (id: string, expectedReturnDate: string, reason: string) =>
+    apiClient.post<AssignmentResponse>(`/assignments/${id}/extend`, { expectedReturnDate, reason }).then(r => r.data),
   listHistory: (page = 0, size = 20) =>
     apiClient.get<PageResponse<AssignmentResponse>>('/assignments/history', { params: { page, size } }).then((r) => r.data),
   assign: (payload: {
@@ -171,6 +175,8 @@ export const assignmentService = {
 };
 
 export const maintenanceService = {
+  technicians: (search: string, page: number) =>
+    apiClient.get<PageResponse<{ id: string; username: string }>>('/maintenance/technicians', { params: { search, page } }).then(r => r.data),
   getById: (id: string) => apiClient.get<MaintenanceResponse>(`/maintenance/${id}`).then((r) => r.data),
   list: (params: {
     page?: number;
@@ -219,7 +225,7 @@ export const maintenanceService = {
 };
 
 export const licenseService = {
-  list: (params: { page?: number; size?: number; search?: string; status?: LicenseStatus | ''; licenseType?: LicenseType | '' }) =>
+  list: (params: { page?: number; size?: number; search?: string; status?: LicenseStatus | ''; licenseType?: LicenseType | ''; available?: boolean }) =>
     apiClient
       .get<PageResponse<SoftwareLicenseResponse>>('/licenses', { params: cleanParams(params) })
       .then((r) => r.data),
@@ -341,6 +347,7 @@ export const userService = {
   ) => apiClient.put<UserResponse>(`/users/${id}`, payload).then((r) => r.data),
   resetPassword: (id: string, newPassword: string) =>
     apiClient.patch(`/users/${id}/password`, { newPassword }).then((r) => r.data),
+  getPermissions: () => apiClient.get<{ code: string; description: string }[]>('/permissions').then(r => r.data),
   getRoles: () => apiClient.get<RoleResponse[]>('/roles').then((r) => r.data),
 };
 
@@ -353,3 +360,58 @@ function cleanParams<T extends object>(obj: T): Record<string, unknown> {
   }
   return result;
 }
+
+export type OffboardingChecklist = {
+  employeeId: string;
+  employeeName: string;
+  id?: string;
+  departureDate?: string;
+  businessDate: string;
+  cutoffAt?: string;
+  cancelledAt?: string;
+  completedAt?: string;
+  account?: { username: string; enabled: boolean };
+  equipment: { id: string; resourceId: string; label: string }[];
+  licenses: { id: string; resourceId: string; label: string }[];
+};
+
+export const offboardingService = {
+  review: (id: string) => apiClient.get<OffboardingChecklist>(`/employees/${id}/offboarding`).then(r => r.data),
+  queue: () => apiClient.get<OffboardingChecklist[]>('/offboarding').then(r => r.data),
+  start: (id: string, departureDate: string) => apiClient.post(`/employees/${id}/offboarding`, { departureDate }),
+  cancel: (id: string, departureId: string) => apiClient.post(`/employees/${id}/offboarding/${departureId}/cancel`),
+};
+
+export type ItRequestStatus = 'PENDING' | 'ACCEPTED' | 'APPROVED' | 'REJECTED' | 'FULFILLED';
+export type ResourceKind = 'EQUIPMENT' | 'SOFTWARE';
+
+export type ItRequest = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  kind: 'PROBLEM' | ResourceKind;
+  status: ItRequestStatus;
+  title: string;
+  description: string;
+  assetId?: string;
+  assetTag?: string;
+  maintenanceId?: string;
+  maintenanceStatus?: MaintenanceStatus;
+  decisionReason?: string;
+  fulfilledWith?: string;
+  createdAt: string;
+};
+
+export const requestService = {
+  list: (page: number, status: ItRequestStatus | '') =>
+    apiClient.get<PageResponse<ItRequest>>('/requests', { params: cleanParams({ page, status }) }).then(r => r.data),
+  get: (id: string) => apiClient.get<ItRequest>(`/requests/${id}`).then(r => r.data),
+  report: (payload: { assetId: string; title: string; description: string }) =>
+    apiClient.post<ItRequest>('/requests/problems', payload).then(r => r.data),
+  resource: (payload: { kind: ResourceKind; title: string; description: string }) =>
+    apiClient.post<ItRequest>('/requests/resources', payload).then(r => r.data),
+  fulfill: (id: string, payload: { resourceId: string; expectedReturnDate?: string | null; notes?: string | null }) =>
+    apiClient.post<ItRequest>(`/requests/${id}/fulfill`, payload).then(r => r.data),
+  decide: (id: string, accepted: boolean, reason?: string | null) =>
+    apiClient.post<ItRequest>(`/requests/${id}/decision`, { accepted, reason }).then(r => r.data),
+};

@@ -79,14 +79,18 @@ class DashboardServiceTest {
                 assetRepository, employeeRepository, assignmentRepository,
                 maintenanceRepository, licenseRepository, auditLogService,
                 new AssetMapper(props), new AssignmentMapper(), new MaintenanceMapper(),
-                new LicenseMapper(encryptionService, props), props
+                new LicenseMapper(encryptionService, props), props, new com.assetflow.config.BusinessDate("UTC")
         );
 
         Permission auditRead = new Permission();
         auditRead.setCode("AUDIT_READ");
+        Permission maintenanceRead = new Permission();
+        maintenanceRead.setCode("MAINTENANCE_READ");
+        Permission maintenanceReadAll = new Permission();
+        maintenanceReadAll.setCode("MAINTENANCE_READ_ALL");
         Role superAdminRole = new Role();
         superAdminRole.setName(RoleName.SUPER_ADMIN);
-        superAdminRole.setPermissions(Set.of(auditRead));
+        superAdminRole.setPermissions(Set.of(auditRead, maintenanceRead, maintenanceReadAll));
 
         User saUser = new User();
         saUser.setId(UUID.randomUUID());
@@ -98,6 +102,7 @@ class DashboardServiceTest {
 
         Role itRole = new Role();
         itRole.setName(RoleName.IT_ADMIN);
+        itRole.setPermissions(Set.of(maintenanceRead, maintenanceReadAll));
         User itUser = new User();
         itUser.setId(UUID.randomUUID());
         itUser.setUsername("it.admin");

@@ -6,6 +6,7 @@ import com.assetflow.asset.entity.AssetStatus;
 import com.assetflow.asset.repository.AssetRepository;
 import com.assetflow.assignment.dto.AssignmentResponse;
 import com.assetflow.assignment.dto.CreateAssignmentRequest;
+import com.assetflow.assignment.dto.ExtendAssignmentRequest;
 import com.assetflow.assignment.dto.ReturnAssignmentRequest;
 import com.assetflow.assignment.dto.TransferAssignmentRequest;
 import com.assetflow.assignment.entity.AssetAssignment;
@@ -14,6 +15,7 @@ import com.assetflow.assignment.mapper.AssignmentMapper;
 import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.common.dto.PageResponse;
+import com.assetflow.config.BusinessDate;
 import com.assetflow.employee.entity.Employee;
 import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.employee.repository.EmployeeRepository;
@@ -28,6 +30,7 @@ import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -42,6 +45,9 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AssignmentService {
+
+    private final DepartureAccess departureAccess;
+    private final BusinessDate businessDate;
 
     private static final List<MaintenanceStatus> ACTIVE_MAINTENANCE_STATUSES =
             List.of(MaintenanceStatus.REPORTED, MaintenanceStatus.IN_PROGRESS);
@@ -70,6 +76,12 @@ public class AssignmentService {
                 assignmentRepository.findByStatusOrderByCreatedAtDesc(AssignmentStatus.ACTIVE, pageable),
                 assignmentMapper::toResponse
         );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AssignmentResponse> findOverdue(Pageable pageable) {
+        return PageResponse.from(assignmentRepository.findByStatusAndExpectedReturnDateBeforeOrderByExpectedReturnDateAscIdAsc(
+                AssignmentStatus.ACTIVE, businessDate.today(), pageable), assignmentMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
@@ -106,11 +118,12 @@ public class AssignmentService {
             throw new ConflictException("Asset already has an active assignment");
         }
 
+        departureAccess.requireEligible(employee.getId());
         if (employee.getEmploymentStatus() != EmploymentStatus.ACTIVE) {
             throw new BusinessRuleException("Assets can only be assigned to ACTIVE employees");
         }
 
-        LocalDate assignmentDate = request.assignmentDate() != null ? request.assignmentDate() : LocalDate.now();
+        LocalDate assignmentDate = request.assignmentDate() != null ? request.assignmentDate() : businessDate.today();
         if (request.expectedReturnDate() != null && request.expectedReturnDate().isBefore(assignmentDate)) {
             throw new BusinessRuleException("Expected return date cannot precede assignment date");
         }
@@ -161,17 +174,14 @@ public class AssignmentService {
             UserPrincipal actor,
             String clientIp
     ) {
-        AssetAssignment assignment = assignmentRepository.findWithDetailsById(assignmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("AssetAssignment", assignmentId));
-
-        Asset asset = assetRepository.findByIdForUpdate(assignment.getAsset().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Asset", assignment.getAsset().getId()));
+        Asset asset = lockAssetForAssignment(assignmentId);
+        AssetAssignment assignment = loadAssignment(assignmentId);
 
         if (assignment.getStatus() != AssignmentStatus.ACTIVE) {
             throw new BusinessRuleException("Only ACTIVE assignments can be returned");
         }
 
-        LocalDate returnDate = request.actualReturnDate() != null ? request.actualReturnDate() : LocalDate.now();
+        LocalDate returnDate = request.actualReturnDate() != null ? request.actualReturnDate() : businessDate.today();
         if (returnDate.isBefore(assignment.getAssignmentDate())) {
             throw new BusinessRuleException("Return date cannot precede assignment date");
         }
@@ -204,6 +214,9 @@ public class AssignmentService {
                 clientIp
         );
 
+        departureAccess.recordChecklistAction(assignment.getEmployee().getId(), assignment.getId(),
+                "EQUIPMENT_RETURNED", actor, clientIp);
+
         notificationService.notifyRoles(
                 ADMIN_ROLES,
                 NotificationType.ASSET_RETURNED,
@@ -228,11 +241,8 @@ public class AssignmentService {
     ) {
         Employee targetEmployee = employeeRepository.findByIdForUpdate(request.targetEmployeeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Employee", request.targetEmployeeId()));
-        AssetAssignment currentAssignment = assignmentRepository.findWithDetailsById(assignmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("AssetAssignment", assignmentId));
-
-        Asset asset = assetRepository.findByIdForUpdate(currentAssignment.getAsset().getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Asset", currentAssignment.getAsset().getId()));
+        Asset asset = lockAssetForAssignment(assignmentId);
+        AssetAssignment currentAssignment = loadAssignment(assignmentId);
 
         if (currentAssignment.getStatus() != AssignmentStatus.ACTIVE) {
             throw new BusinessRuleException("Only ACTIVE assignments can be transferred");
@@ -242,6 +252,7 @@ public class AssignmentService {
             throw new BusinessRuleException("Cannot transfer an asset undergoing active maintenance");
         }
 
+        departureAccess.requireEligible(targetEmployee.getId());
         if (targetEmployee.getEmploymentStatus() != EmploymentStatus.ACTIVE) {
             throw new BusinessRuleException("Assets can only be transferred to ACTIVE employees");
         }
@@ -249,7 +260,7 @@ public class AssignmentService {
             throw new BusinessRuleException("Target employee is already assigned to this asset");
         }
 
-        LocalDate transferDate = request.transferDate() != null ? request.transferDate() : LocalDate.now();
+        LocalDate transferDate = request.transferDate() != null ? request.transferDate() : businessDate.today();
         if (transferDate.isBefore(currentAssignment.getAssignmentDate())) {
             throw new BusinessRuleException("Transfer date cannot precede original assignment date");
         }
@@ -301,6 +312,9 @@ public class AssignmentService {
                 clientIp
         );
 
+        departureAccess.recordChecklistAction(currentAssignment.getEmployee().getId(), currentAssignment.getId(),
+                "EQUIPMENT_TRANSFERRED", actor, clientIp);
+
         notificationService.notifyEmployeeIfLinked(
                 targetEmployee.getId(),
                 NotificationType.ASSET_ASSIGNED,
@@ -312,6 +326,60 @@ public class AssignmentService {
 
         return assignmentMapper.toResponse(
                 assignmentRepository.findWithDetailsById(savedNew.getId()).orElse(savedNew));
+    }
+
+    @Transactional
+    public AssignmentResponse extend(UUID id, ExtendAssignmentRequest request, UserPrincipal actor, String ip) {
+        lockAssetForAssignment(id);
+        AssetAssignment assignment = loadAssignment(id);
+        LocalDate previous = assignment.getExpectedReturnDate();
+        if (assignment.getStatus() != AssignmentStatus.ACTIVE || previous == null) {
+            throw new BusinessRuleException("Only active assignments with a return date can be extended");
+        }
+        if (!request.expectedReturnDate().isAfter(previous)) {
+            throw new BusinessRuleException("The new expected return date must be after the existing return date");
+        }
+
+        assignment.setExpectedReturnDate(request.expectedReturnDate());
+        auditLogService.record(actor.getId(), actor.getUsername(), "ASSIGNMENT_RETURN_DATE_EXTENDED",
+                "ASSET_ASSIGNMENT", id, "Extended the return date for " + assignment.getAsset().getAssetTag(),
+                Map.of("expectedReturnDate", previous.toString()),
+                Map.of("expectedReturnDate", request.expectedReturnDate().toString(), "reason", request.reason().strip()), ip);
+        return assignmentMapper.toResponse(assignment);
+    }
+
+    @Transactional
+    public void remindIfOverdue(UUID id) {
+        lockAssetForAssignment(id);
+        AssetAssignment assignment = loadAssignment(id);
+        LocalDate dueDate = assignment.getExpectedReturnDate();
+        if (assignment.getStatus() != AssignmentStatus.ACTIVE || dueDate == null
+                || !dueDate.isBefore(businessDate.today()) || dueDate.equals(assignment.getOverdueReminderFor())) {
+            return;
+        }
+        String title = "Equipment return overdue";
+        String message = "%s (%s), assigned to %s, was due on %s.".formatted(
+                assignment.getAsset().getAssetTag(), assignment.getAsset().getName(), assignment.getEmployee().getFullName(), dueDate);
+        String key = "ASSIGNMENT_OVERDUE:" + id + ":" + dueDate;
+        userRepository.findByEmployeeId(assignment.getEmployee().getId())
+                .filter(user -> user.isEnabled() && !user.isLocked())
+                .ifPresent(user -> notificationService.notifyUser(user, NotificationType.ASSIGNMENT_OVERDUE,
+                        title, message, "ASSET_ASSIGNMENT", id, key));
+        notificationService.notifyRoles(ADMIN_ROLES, NotificationType.ASSIGNMENT_OVERDUE,
+                title, message, "ASSET_ASSIGNMENT", id, key);
+        assignment.setOverdueReminderFor(dueDate);
+    }
+
+    private Asset lockAssetForAssignment(UUID id) {
+        UUID assetId = assignmentRepository.findAssetIdById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("AssetAssignment", id));
+        return assetRepository.findByIdForUpdate(assetId)
+                .orElseThrow(() -> new ResourceNotFoundException("Asset", assetId));
+    }
+
+    private AssetAssignment loadAssignment(UUID id) {
+        return assignmentRepository.findWithDetailsById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("AssetAssignment", id));
     }
 
     private String trimToNull(String value) {

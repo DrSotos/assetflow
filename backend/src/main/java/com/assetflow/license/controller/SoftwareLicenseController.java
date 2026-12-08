@@ -52,9 +52,10 @@ public class SoftwareLicenseController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) LicenseStatus status,
             @RequestParam(required = false) LicenseType licenseType,
+            @RequestParam(defaultValue = "false") boolean available,
             @PageableDefault(size = 20, sort = "softwareName", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(licenseService.findAll(search, status, licenseType, pageable));
+        return ResponseEntity.ok(licenseService.findAll(search, status, licenseType, available, pageable));
     }
 
     @GetMapping("/expiring")
@@ -107,7 +108,7 @@ public class SoftwareLicenseController {
     }
 
     @PostMapping("/{id}/assign")
-    @PreAuthorize("hasAuthority('LICENSE_WRITE')")
+    @PreAuthorize("hasAuthority('LICENSE_ALLOCATE')")
     @Operation(summary = "Allocate a software license seat to an active employee")
     public ResponseEntity<LicenseAssignmentResponse> allocateSeat(
             @PathVariable UUID id,
@@ -120,7 +121,7 @@ public class SoftwareLicenseController {
     }
 
     @PostMapping("/{id}/revoke")
-    @PreAuthorize("hasAuthority('LICENSE_WRITE')")
+    @PreAuthorize("hasAuthority('LICENSE_ALLOCATE')")
     @Operation(summary = "Revoke an employee's software license seat")
     public ResponseEntity<LicenseAssignmentResponse> revokeSeat(
             @PathVariable UUID id,
@@ -143,7 +144,7 @@ public class SoftwareLicenseController {
     }
 
     @GetMapping("/{id}/eligible-employees")
-    @PreAuthorize("hasAuthority('LICENSE_WRITE') and hasAuthority('EMPLOYEE_READ')")
+    @PreAuthorize("hasAuthority('LICENSE_ALLOCATE') and hasAuthority('EMPLOYEE_READ')")
     @Operation(summary = "List active employees without an active allocation for this license")
     public ResponseEntity<PageResponse<LicenseEmployeeOption>> listEligibleEmployees(
             @PathVariable UUID id,

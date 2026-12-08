@@ -52,16 +52,25 @@ public class MaintenanceController {
             @RequestParam(required = false) MaintenancePriority priority,
             @RequestParam(required = false) UUID assetId,
             @RequestParam(required = false) UUID technicianId,
-            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @AuthenticationPrincipal UserPrincipal actor
     ) {
-        return ResponseEntity.ok(maintenanceService.findAll(status, priority, assetId, technicianId, pageable));
+        return ResponseEntity.ok(maintenanceService.findAll(status, priority, assetId,
+                actor.hasPermission("MAINTENANCE_READ_ALL") ? technicianId : actor.getId(), pageable));
+    }
+
+    @GetMapping("/technicians")
+    @PreAuthorize("hasAuthority('MAINTENANCE_ASSIGN')")
+    public PageResponse<MaintenanceService.TechnicianOption> technicians(
+            @RequestParam(defaultValue = "") String search, @PageableDefault(size = 20) Pageable pageable) {
+        return maintenanceService.technicians(search, pageable);
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('MAINTENANCE_READ')")
     @Operation(summary = "Get maintenance record by ID")
-    public ResponseEntity<MaintenanceResponse> getMaintenance(@PathVariable UUID id) {
-        return ResponseEntity.ok(maintenanceService.findById(id));
+    public ResponseEntity<MaintenanceResponse> getMaintenance(@PathVariable UUID id, @AuthenticationPrincipal UserPrincipal actor) {
+        return ResponseEntity.ok(maintenanceService.findById(id, actor));
     }
 
     @PostMapping
@@ -82,7 +91,7 @@ public class MaintenanceController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('MAINTENANCE_WRITE')")
+    @PreAuthorize("hasAuthority('MAINTENANCE_ASSIGN')")
     @Operation(summary = "Update maintenance details, technician, and repair cost")
     public ResponseEntity<MaintenanceResponse> updateMaintenance(
             @PathVariable UUID id,
@@ -95,7 +104,7 @@ public class MaintenanceController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('MAINTENANCE_WRITE')")
+    @PreAuthorize("hasAuthority('MAINTENANCE_PROGRESS')")
     @Operation(summary = "Update maintenance status (e.g., IN_PROGRESS or CANCELLED)")
     public ResponseEntity<MaintenanceResponse> updateStatus(
             @PathVariable UUID id,
@@ -108,7 +117,7 @@ public class MaintenanceController {
     }
 
     @PostMapping("/{id}/complete")
-    @PreAuthorize("hasAuthority('MAINTENANCE_WRITE')")
+    @PreAuthorize("hasAuthority('MAINTENANCE_PROGRESS')")
     @Operation(summary = "Complete maintenance and restore asset status according to post-repair condition")
     public ResponseEntity<MaintenanceResponse> completeMaintenance(
             @PathVariable UUID id,

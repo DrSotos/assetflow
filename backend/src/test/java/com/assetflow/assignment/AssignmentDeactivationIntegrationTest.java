@@ -3,9 +3,8 @@ package com.assetflow.assignment;
 import com.assetflow.assignment.dto.CreateAssignmentRequest;
 import com.assetflow.assignment.dto.TransferAssignmentRequest;
 import com.assetflow.assignment.service.AssignmentService;
-import com.assetflow.employee.dto.EmployeeStatusUpdateRequest;
-import com.assetflow.employee.entity.EmploymentStatus;
-import com.assetflow.employee.service.EmployeeService;
+import com.assetflow.config.BusinessDate;
+import com.assetflow.employee.service.OffboardingService;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.User;
@@ -43,11 +42,12 @@ class AssignmentDeactivationIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TransactionTemplate transactions;
     @Autowired private AssignmentService assignments;
-    @Autowired private EmployeeService employees;
+    @Autowired private OffboardingService offboarding;
+    @Autowired private BusinessDate businessDate;
 
     @ParameterizedTest(name = "{0}, employee deactivation commits first: {1}")
     @CsvSource({"ASSIGN, true", "ASSIGN, false", "TRANSFER, true", "TRANSFER, false"})
-    void shouldSerializeEquipmentGrantAndEmployeeDeactivation(String operation, boolean deactivateFirst) {
+    void shouldSerializeEquipmentGrantAndEmployeeDeactivation(String operation, boolean deactivateFirst) throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         UUID department = jdbc.queryForObject("""
                 INSERT INTO departments (code, name) VALUES (?, ?) RETURNING id
@@ -71,8 +71,7 @@ class AssignmentDeactivationIntegrationTest {
             grant = () -> assignments.assign(new CreateAssignmentRequest(asset, recipient, null, null, null),
                     actor, "127.0.0.1");
         }
-        Runnable deactivate = () -> employees.updateStatus(recipient,
-                new EmployeeStatusUpdateRequest(EmploymentStatus.INACTIVE, null), actor, "127.0.0.1");
+        Runnable deactivate = () -> offboarding.start(recipient, businessDate.today(), actor, "127.0.0.1");
         Runnable first = deactivateFirst ? deactivate : grant;
         Runnable second = deactivateFirst ? grant : deactivate;
 
@@ -88,16 +87,18 @@ class AssignmentDeactivationIntegrationTest {
                 return pending;
             });
 
-            assertThatThrownBy(() -> blocked.get(8, TimeUnit.SECONDS))
-                    .isInstanceOf(ExecutionException.class)
-                    .hasCauseInstanceOf(BusinessRuleException.class)
-                    .hasRootCauseMessage(deactivateFirst
-                            ? "Assets can only be " + (operation.equals("TRANSFER") ? "transferred" : "assigned") + " to ACTIVE employees"
-                            : "Cannot deactivate an employee with active asset assignments. Return or transfer assigned equipment first.");
+            if (deactivateFirst) {
+                assertThatThrownBy(() -> blocked.get(8, TimeUnit.SECONDS))
+                        .isInstanceOf(ExecutionException.class)
+                        .hasCauseInstanceOf(BusinessRuleException.class)
+                        .hasRootCauseMessage("The employee has reached their offboarding departure date");
+            } else {
+                blocked.get(8, TimeUnit.SECONDS);
+            }
         }
 
         assertThat(jdbc.queryForObject("SELECT employment_status FROM employees WHERE id = ?", String.class, recipient))
-                .isEqualTo(deactivateFirst ? "INACTIVE" : "ACTIVE");
+                .isEqualTo("INACTIVE");
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM asset_assignments WHERE asset_id = ? AND employee_id = ? AND status = 'ACTIVE'
                 """, Long.class, asset, recipient)).isEqualTo(deactivateFirst ? 0L : 1L);

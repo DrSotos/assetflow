@@ -17,6 +17,8 @@ const groups: { label: string; items: NavItem[] }[] = [
     { to: '/assets', label: 'Assets', icon: Boxes, permission: 'ASSET_READ' },
     { to: '/employees', label: 'Employees', icon: Users, permission: 'EMPLOYEE_READ' },
     { to: '/assignments', label: 'Assignments', icon: ClipboardList, permission: 'ASSIGNMENT_READ' },
+    { to: '/requests', label: 'IT requests', icon: ClipboardList, permission: 'REQUEST_READ' },
+    { to: '/offboarding', label: 'Offboarding', icon: ClipboardList, permission: 'OFFBOARDING_QUEUE' },
     { to: '/maintenance', label: 'Maintenance', icon: Wrench, permission: 'MAINTENANCE_READ' },
     { to: '/licenses', label: 'Software licenses', icon: KeyRound, permission: 'LICENSE_READ' },
   ] },

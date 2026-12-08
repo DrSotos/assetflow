@@ -879,3 +879,114 @@ test('asset audits show warranty and notes changes and equipment links restore t
     await expect(page.getByRole('textbox', { name: 'Search assets' })).toHaveValue('');
   });
 });
+
+
+test('new employee workflows support keyboard use across phone, tablet and desktop', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  async function signInAfterRateLimit(target: Page, username: string) {
+    // All browser tests share the same gateway IP and the API's 60-second auth window.
+    await expect.poll(async () => {
+      const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
+        && response.request().method() === 'POST');
+      await signIn(target, username);
+      const response = await completed;
+      if (response.status() !== 429) expect(response.status()).toBe(200);
+      return response.status();
+    }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
+  }
+  const expectFit = async (target: Page) => expect.poll(() => target.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/dashboard');
+  await signInAfterRateLimit(page, 'admin');
+  await expect(heading(page, 'Dashboard')).toBeVisible();
+  const token = await page.evaluate(() => localStorage.getItem('assetflow_access_token'));
+  const headers = { Authorization: `Bearer ${token}` };
+  const id = randomUUID().slice(0, 8);
+  const apiGet = async (path: string) => {
+    const response = await page.request.get(`/api/v1${path}`, { headers });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const apiPost = async (path: string, data: object) => {
+    const response = await page.request.post(`/api/v1${path}`, { headers, data });
+    expect(response.status(), await response.text()).toBe(201);
+    return response.json();
+  };
+  const department = (await apiGet('/departments')).content[0];
+  const category = (await apiGet('/asset-categories')).find((category: { code: string }) => category.code === 'LAPTOP');
+  const employee = await apiPost('/employees', {
+    employeeCode: `WORKFLOW-${id}`, firstName: 'Workflow', lastName: id, workEmail: `workflow-${id}@example.test`,
+    departmentId: department.id, jobTitle: 'QA', hireDate: '2025-01-15',
+  });
+  const username = `workflow-${id}`;
+  await apiPost('/users', { username, email: employee.workEmail, password: demoPassword,
+    employeeId: employee.id, roles: ['EMPLOYEE'], enabled: true });
+  const assetTag = `WORKFLOW-${id}`;
+  const asset = await apiPost('/assets', { assetTag, name: 'Workflow laptop', categoryId: category.id,
+    manufacturer: 'Fixture', model: 'QA', condition: 'GOOD' });
+  await apiPost('/assignments', { employeeId: employee.id, assetId: asset.id,
+    assignmentDate: '2025-01-16', expectedReturnDate: '2025-01-17' });
+
+  const phone = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  try {
+    await phone.goto('/my-equipment');
+    await signInAfterRateLimit(phone, username);
+    const reportButton = button(phone, 'Report a problem');
+    await reportButton.focus();
+    await phone.keyboard.press('Enter');
+    await expect(field(phone, 'Assigned equipment')).toBeFocused();
+    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(asset.assetTag));
+    await expectFit(phone);
+    await phone.keyboard.press('Escape');
+    await expect(reportButton).toBeFocused();
+    await phone.keyboard.press('Enter');
+    await chooseMatchingOption(phone, 'Assigned equipment', new RegExp(asset.assetTag));
+    const title = `Workflow problem ${id}`;
+    await field(phone, 'Problem title').fill(title);
+    await field(phone, 'Describe the problem').fill('Sometimes stops charging.');
+    await submitDialog(phone, 'Submit report');
+    await expect(heading(phone, title)).toBeVisible();
+    await expect(phone.getByText('PENDING', { exact: true })).toBeVisible();
+    await expectFit(phone);
+
+    const profileUrl = `/employees/${employee.id}`;
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.goto(profileUrl);
+    const start = button(page, 'Start offboarding');
+    await start.focus();
+    await page.keyboard.press('Enter');
+    await expect(field(page, 'Departure date')).toBeFocused();
+    const tomorrow = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await field(page, 'Departure date').fill(tomorrow);
+    await button(page, 'Review offboarding').click();
+    await expect(dialog(page).getByRole('region', { name: 'Review offboarding' })).toBeVisible();
+    await expectFit(page);
+    await submitDialog(page, 'Schedule offboarding');
+    await expect(page.getByText('SCHEDULED', { exact: true })).toBeVisible();
+    await button(page, 'Cancel offboarding').click();
+    await submitDialog(page, 'Cancel offboarding');
+    await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/dashboard');
+    await page.getByRole('link', { name: /view \d+ overdue returns/i }).click();
+    await expect(page.getByLabel('Assignment view')).toHaveValue('overdue');
+    const dueRow = page.getByRole('row').filter({ hasText: assetTag });
+    await dueRow.getByRole('button', { name: 'Extend due date', exact: true }).click();
+    await field(page, 'New return date').fill(tomorrow);
+    await field(page, 'Reason for extension').fill('Keep equipment for a field assignment.');
+    await submitDialog(page, 'Save new return date');
+    await expect(dueRow).toHaveCount(0);
+
+    await navigate(page, 'IT requests');
+    await page.getByRole('link', { name: title, exact: true }).click();
+    await button(page, 'Accept report').click();
+    await submitDialog(page, 'Accept report');
+    await expect(page.getByRole('link', { name: 'View maintenance ticket', exact: true })).toBeVisible();
+    await expectFit(page);
+  } finally {
+    await phone.close();
+  }
+});

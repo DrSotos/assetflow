@@ -12,6 +12,8 @@ import { formatDate } from '@/lib/utils';
 import { employeeService, type EmployeePayload } from '@/services/domainServices';
 import type { AssignmentResponse, EmployeeResponse, EmploymentStatus, LicenseAssignmentResponse } from '@/types/api';
 import { assignmentColumns } from './Assets';
+import { OffboardingProfile, useOffboarding } from './Offboarding';
+import { ReportProblemButton, RequestResourceButton } from './Requests';
 
 const employeeColumns: Column<EmployeeResponse>[] = [
   { label: 'Employee', render: row => <><Link className="font-medium text-primary hover:underline" to={`/employees/${row.id}`}>{row.fullName}</Link><div className="text-xs text-muted-foreground">{row.employeeCode}</div></> },
@@ -86,7 +88,10 @@ function EmployeeProfile({ id, self }: { id: string; self: boolean }) {
   const [assignmentPage, setAssignmentPage] = useState(0);
   const [licensePage, setLicensePage] = useState(0);
   const [action, setAction] = useState<'edit' | 'status'>();
-  const employee = useQuery({ queryKey: ['employee', id], queryFn: () => employeeService.getById(id) });
+  const showOffboarding = !self && (auth.hasPermission('OFFBOARDING_MANAGE') || auth.hasPermission('OFFBOARDING_QUEUE'));
+  const offboarding = useOffboarding(id, showOffboarding);
+  const employee = useQuery({ queryKey: ['employee', id], queryFn: () => employeeService.getById(id),
+    refetchInterval: showOffboarding ? 30_000 : false });
   const assets = useQuery({ queryKey: ['employee', id, 'assets'], queryFn: () => employeeService.getAssets(id) });
   const canReadAssignments = auth.hasPermission('ASSIGNMENT_READ') || self;
   const canReadLicenses = auth.hasPermission('LICENSE_READ') || self;
@@ -101,26 +106,33 @@ function EmployeeProfile({ id, self }: { id: string; self: boolean }) {
   return <QueryContent query={employee}>{row => <div className="space-y-6">
     {!self && <Link className="text-sm text-primary hover:underline" to="/employees">← Back to employees</Link>}
     <PageHeader title={self ? 'My equipment' : row.fullName} description={self ? row.fullName : row.employeeCode}
-      actions={!self && auth.hasPermission('EMPLOYEE_WRITE') && <>
-        <Button variant="outline" onClick={() => setAction('edit')}>Edit employee</Button>
-        <Button variant="outline" onClick={() => setAction('status')}>Change status</Button>
+      actions={self ? (auth.hasPermission('REQUEST_SUBMIT') && <RequestResourceButton />) : <>
+        {auth.hasPermission('EMPLOYEE_EDIT') && <Button variant="outline" onClick={() => setAction('edit')}>Edit employee</Button>}
+        {auth.hasPermission('EMPLOYEE_LEAVE') && (!offboarding.data?.departureDate || offboarding.data.cancelledAt
+          || offboarding.data.departureDate > offboarding.data.businessDate)
+          && <Button variant="outline" onClick={() => setAction('status')}>Change status</Button>}
       </>} />
     <Details entries={[
       ['Work email', row.workEmail], ['Phone number', row.phoneNumber], ['Job title', row.jobTitle], ['Department', row.departmentName],
       ['Office location', row.officeLocationName], ['Hire date', formatDate(row.hireDate)], ['Status', <StatusBadge value={row.employmentStatus} />],
       ['Termination date', formatDate(row.terminatedAt)],
     ]} />
-    <Section title="Assigned equipment"><QueryContent query={assets}>{items => <SmallList items={items.map(asset => ({
+    {showOffboarding && <QueryContent query={offboarding}>{checklist =>
+      <OffboardingProfile checklist={checklist} mayStart={row.employmentStatus !== 'INACTIVE'} />
+    }</QueryContent>}
+    <Section title="Assigned equipment"><QueryContent query={assets}>{items => <>
+      {self && auth.hasPermission('REQUEST_SUBMIT') && <ReportProblemButton assets={items} />}
+      <SmallList items={items.map(asset => ({
       id: asset.id, title: <Link className="text-primary hover:underline" to={`/assets/${asset.id}`}>{asset.assetTag} · {asset.name}</Link>, detail: <StatusBadge value={asset.status} />,
-    }))} />}</QueryContent></Section>
+    }))} />
+    </>}</QueryContent></Section>
     {canReadAssignments && <Section title="Assignment history"><Records query={assignments} columns={assignmentColumns.filter(column => column.label !== 'Employee').map(column =>
       self && column.label === 'Asset' ? { ...column, render: (record: AssignmentResponse) => `${record.assetTag} · ${record.assetName}` } : column)} onPageChange={setAssignmentPage} /></Section>}
     {canReadLicenses && <Section title="Software licenses"><Records query={licenses} columns={licenseColumns} onPageChange={setLicensePage} /></Section>}
     {action && <EditorDialog close={() => setAction(undefined)} editor={action === 'edit' ? employeeEditor(row) : {
       title: 'Change employment status', fields: [
-        { name: 'status', label: 'Employment status', required: true, value: row.employmentStatus, items: options(employmentStatuses) },
-        { name: 'terminatedAt', label: 'Termination date', type: 'date', value: row.terminatedAt, help: 'Applies when the status is inactive.' },
-      ], submit: data => employeeService.updateStatus(id, read(data, 'status') as EmploymentStatus, optional(data, 'terminatedAt')),
+        { name: 'status', label: 'Employment status', required: true, value: row.employmentStatus === 'INACTIVE' ? 'ACTIVE' : row.employmentStatus, items: options(['ACTIVE', 'ON_LEAVE']) },
+      ], submit: data => employeeService.updateStatus(id, read(data, 'status') as EmploymentStatus, null),
     }} />}
   </div>}</QueryContent>;
 }

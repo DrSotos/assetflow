@@ -3,9 +3,12 @@ package com.assetflow.notification.entity;
 public enum NotificationType {
     ASSET_ASSIGNED,
     ASSET_RETURNED,
+    ASSIGNMENT_OVERDUE,
     MAINTENANCE_REQUESTED,
     MAINTENANCE_COMPLETED,
     WARRANTY_EXPIRING,
     LICENSE_EXPIRING,
+    IT_REQUEST_SUBMITTED,
+    IT_REQUEST_UPDATED,
     LICENSE_LOW_SEATS
 }

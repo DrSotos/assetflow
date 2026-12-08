@@ -14,7 +14,7 @@ import type { AssetCondition, MaintenancePriority, MaintenanceResponse, Maintena
 import { maintenanceColumns } from './Assets';
 
 function useMaintenanceEditor(row?: MaintenanceResponse): Editor {
-  const { user, hasRole } = useAuth();
+  const { user, hasPermission } = useAuth();
   const fields: Field[] = [
     { name: 'issueTitle', label: 'Issue title', required: true, value: row?.issueTitle, maxLength: 200 },
     { name: 'priority', label: 'Priority', required: true, items: options(maintenancePriorities), value: row?.priority ?? 'MEDIUM' },
@@ -29,7 +29,7 @@ function useMaintenanceEditor(row?: MaintenanceResponse): Editor {
     fields.push({ name: 'startDate', label: 'Start date', value: row.startDate, type: 'date' });
     fields.push({ name: 'resolutionNotes', label: 'Resolution notes', value: row.resolutionNotes, type: 'textarea', maxLength: 5000 });
   }
-  if (hasRole('SUPER_ADMIN')) fields.push(lookupField('assignedTechnicianId', 'Technician', 'technicians', technicianLookup, {
+  if (hasPermission('MAINTENANCE_ASSIGN')) fields.push(lookupField('assignedTechnicianId', 'Technician', 'technicians', technicianLookup, {
     initial: row?.assignedTechnicianId ? { value: row.assignedTechnicianId, label: row.assignedTechnicianUsername ?? row.assignedTechnicianId } : undefined,
   }));
   else if (user) {
@@ -77,10 +77,13 @@ export function MaintenanceDetail() {
 }
 
 function MaintenanceRecord({ row }: { row: MaintenanceResponse }) {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [action, setAction] = useState<Editor>();
   const edit = useMaintenanceEditor(row);
-  const canEdit = hasPermission('MAINTENANCE_WRITE') && ['REPORTED', 'IN_PROGRESS'].includes(row.status);
+  const open = ['REPORTED', 'IN_PROGRESS'].includes(row.status);
+  const canEdit = open && hasPermission('MAINTENANCE_ASSIGN');
+  const canProgress = open && hasPermission('MAINTENANCE_PROGRESS')
+    && (hasPermission('MAINTENANCE_READ_ALL') || row.assignedTechnicianId === user?.id);
   const changeStatus = (status: MaintenanceStatus, title: string, message: string): Editor => ({
     title, message, label: title, fields: [], destructive: status === 'CANCELLED', submit: () => maintenanceService.updateStatus(row.id, status),
   });
@@ -98,11 +101,13 @@ function MaintenanceRecord({ row }: { row: MaintenanceResponse }) {
   };
   return <div className="space-y-6">
     <Link className="text-sm text-primary hover:underline" to="/maintenance">← Back to maintenance</Link>
-    <PageHeader title={row.issueTitle} actions={canEdit && <>
-      <Button variant="outline" onClick={() => setAction(edit)}>Edit issue</Button>
+    <PageHeader title={row.issueTitle} actions={<>
+      {canEdit && <Button variant="outline" onClick={() => setAction(edit)}>Edit issue</Button>}
+      {canProgress && <>
       {row.status === 'REPORTED' && <Button variant="outline" onClick={() => setAction(changeStatus('IN_PROGRESS', 'Start repair', 'Move this issue to in progress?'))}>Start repair</Button>}
       <Button variant="outline" onClick={() => setAction(changeStatus('CANCELLED', 'Cancel repair', 'Close this issue as cancelled?'))}>Cancel repair</Button>
       <Button onClick={() => setAction(complete)}>Complete repair</Button>
+      </>}
     </>} />
     <Details entries={[
       ['Asset', <Link className="text-primary hover:underline" to={`/assets/${row.assetId}`}>{row.assetTag} · {row.assetName}</Link>],

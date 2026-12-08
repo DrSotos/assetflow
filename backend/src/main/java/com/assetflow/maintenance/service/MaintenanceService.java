@@ -9,6 +9,7 @@ import com.assetflow.assignment.repository.AssetAssignmentRepository;
 import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.exception.BusinessRuleException;
+import com.assetflow.exception.ForbiddenException;
 import com.assetflow.exception.ResourceNotFoundException;
 import com.assetflow.maintenance.dto.CompleteMaintenanceRequest;
 import com.assetflow.maintenance.dto.MaintenanceCreateRequest;
@@ -46,6 +47,7 @@ public class MaintenanceService {
 
     private static final List<MaintenanceStatus> ACTIVE_STATUSES =
             List.of(MaintenanceStatus.REPORTED, MaintenanceStatus.IN_PROGRESS);
+    private static final Set<RoleName> ADMIN_ROLES = Set.of(RoleName.SUPER_ADMIN, RoleName.IT_ADMIN);
     private static final Set<RoleName> TECH_AND_ADMIN_ROLES =
             Set.of(RoleName.SUPER_ADMIN, RoleName.IT_ADMIN, RoleName.IT_TECHNICIAN);
 
@@ -70,10 +72,19 @@ public class MaintenanceService {
         return PageResponse.from(page, maintenanceMapper::toResponse);
     }
 
+    public record TechnicianOption(UUID id, String username) {}
+
     @Transactional(readOnly = true)
-    public MaintenanceResponse findById(UUID id) {
+    public PageResponse<TechnicianOption> technicians(String search, Pageable pageable) {
+        return PageResponse.from(userRepository.findTechnicians(RoleName.IT_TECHNICIAN, search.strip(), pageable),
+                user -> new TechnicianOption(user.getId(), user.getUsername()));
+    }
+
+    @Transactional(readOnly = true)
+    public MaintenanceResponse findById(UUID id, UserPrincipal actor) {
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
+        requireTechnicianScope(record, actor);
         return maintenanceMapper.toResponse(record);
     }
 
@@ -87,6 +98,10 @@ public class MaintenanceService {
         }
 
         User reportedBy = userRepository.getReferenceById(actor.getId());
+        if (request.assignedTechnicianId() != null && !actor.hasPermission("MAINTENANCE_ASSIGN")
+                && !actor.getId().equals(request.assignedTechnicianId())) {
+            throw new ForbiddenException("You do not have permission to assign technicians");
+        }
         User technician = resolveTechnician(request.assignedTechnicianId());
 
         MaintenanceRecord record = new MaintenanceRecord();
@@ -116,7 +131,7 @@ public class MaintenanceService {
         );
 
         notificationService.notifyRoles(
-                TECH_AND_ADMIN_ROLES,
+                ADMIN_ROLES,
                 NotificationType.MAINTENANCE_REQUESTED,
                 "New Maintenance Request (" + saved.getPriority() + ")",
                 String.format("Maintenance reported for %s: %s", asset.getAssetTag(), saved.getIssueTitle()),
@@ -125,12 +140,14 @@ public class MaintenanceService {
                 null
         );
 
+        notifyAssignedTechnician(saved, technician);
         return maintenanceMapper.toResponse(
                 maintenanceRepository.findWithDetailsById(saved.getId()).orElse(saved));
     }
 
     @Transactional
     public MaintenanceResponse update(UUID id, MaintenanceUpdateRequest request, UserPrincipal actor, String clientIp) {
+        lockAssetForMaintenance(id);
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
 
@@ -141,7 +158,9 @@ public class MaintenanceService {
         record.setIssueTitle(request.issueTitle().trim());
         record.setIssueDescription(request.issueDescription().trim());
         record.setPriority(request.priority());
-        record.setAssignedTechnician(resolveTechnician(request.assignedTechnicianId()));
+        User formerTechnician = record.getAssignedTechnician();
+        User technician = resolveTechnician(request.assignedTechnicianId());
+        record.setAssignedTechnician(technician);
         record.setStartDate(request.startDate());
         record.setRepairProvider(trimToNull(request.repairProvider()));
         record.setRepairCost(request.repairCost());
@@ -155,8 +174,18 @@ public class MaintenanceService {
                 null, Map.of("status", saved.getStatus().name(), "priority", saved.getPriority().name()), clientIp
         );
 
+        if (technician != null && (formerTechnician == null || !technician.getId().equals(formerTechnician.getId()))) {
+            notifyAssignedTechnician(saved, technician);
+        }
         return maintenanceMapper.toResponse(
                 maintenanceRepository.findWithDetailsById(saved.getId()).orElse(saved));
+    }
+
+    private void notifyAssignedTechnician(MaintenanceRecord record, User technician) {
+        if (technician != null && technician.getRoles().stream().noneMatch(role -> ADMIN_ROLES.contains(role.getName()))) {
+            notificationService.notifyUser(technician, NotificationType.MAINTENANCE_REQUESTED,
+                    "Maintenance assigned", record.getIssueTitle(), "MAINTENANCE", record.getId(), null);
+        }
     }
 
     @Transactional
@@ -169,6 +198,7 @@ public class MaintenanceService {
         Asset asset = lockAssetForMaintenance(id);
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
+        requireTechnicianScope(record, actor);
 
         MaintenanceStatus previousStatus = record.getStatus();
         MaintenanceStatus targetStatus = request.status();
@@ -220,6 +250,7 @@ public class MaintenanceService {
         Asset asset = lockAssetForMaintenance(id);
         MaintenanceRecord record = maintenanceRepository.findWithDetailsById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", id));
+        requireTechnicianScope(record, actor);
 
         if (!ACTIVE_STATUSES.contains(record.getStatus())) {
             throw new BusinessRuleException("Only REPORTED or IN_PROGRESS maintenance records can be completed");
@@ -299,6 +330,13 @@ public class MaintenanceService {
                 maintenanceRepository.findWithDetailsById(id).orElse(record));
     }
 
+    private void requireTechnicianScope(MaintenanceRecord record, UserPrincipal actor) {
+        if (!actor.hasPermission("MAINTENANCE_READ_ALL")
+                && (record.getAssignedTechnician() == null || !actor.getId().equals(record.getAssignedTechnician().getId()))) {
+            throw new ForbiddenException("This maintenance record is outside your assignment scope");
+        }
+    }
+
     private Asset lockAssetForMaintenance(UUID maintenanceId) {
         UUID assetId = maintenanceRepository.findAssetIdById(maintenanceId)
                 .orElseThrow(() -> new ResourceNotFoundException("MaintenanceRecord", maintenanceId));
@@ -310,8 +348,13 @@ public class MaintenanceService {
         if (technicianId == null) {
             return null;
         }
-        return userRepository.findById(technicianId)
+        User technician = userRepository.findWithRolesAndPermissionsById(technicianId)
                 .orElseThrow(() -> new ResourceNotFoundException("Technician user", technicianId));
+        if (!technician.isEnabled() || technician.isLocked()
+                || technician.getRoles().stream().noneMatch(role -> TECH_AND_ADMIN_ROLES.contains(role.getName()))) {
+            throw new BusinessRuleException("Select an enabled IT technician or administrator");
+        }
+        return technician;
     }
 
     private String trimToNull(String value) {

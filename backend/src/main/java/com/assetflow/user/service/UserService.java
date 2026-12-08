@@ -4,6 +4,7 @@ import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.auth.repository.RefreshTokenRepository;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import com.assetflow.exception.BusinessRuleException;
 import com.assetflow.exception.ConflictException;
 import com.assetflow.exception.ResourceNotFoundException;
@@ -34,8 +35,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -45,6 +48,7 @@ public class UserService {
     private final RoleRepository roleRepository;
     private final PermissionRepository permissionRepository;
     private final EmployeeRepository employeeRepository;
+    private final DepartureAccess departureAccess;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserMapper userMapper;
@@ -75,14 +79,13 @@ public class UserService {
             throw new ConflictException("Email is already in use: " + normalizedEmail);
         }
         if (request.employeeId() != null) {
-            if (!employeeRepository.existsById(request.employeeId())) {
-                throw new ResourceNotFoundException("Employee", request.employeeId());
-            }
+            lockLinkedEmployee(request.employeeId());
             if (userRepository.existsByEmployeeId(request.employeeId())) {
                 throw new ConflictException("Employee is already linked to another user account");
             }
         }
 
+        departureAccess.requireEligible(request.employeeId());
         Set<Role> resolvedRoles = resolveRoles(request.roles());
 
         User user = new User();
@@ -121,14 +124,11 @@ public class UserService {
                 && userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new ConflictException("Email is already in use: " + normalizedEmail);
         }
-        if (request.employeeId() != null) {
-            if (!employeeRepository.existsById(request.employeeId())) {
-                throw new ResourceNotFoundException("Employee", request.employeeId());
-            }
-            if (!request.employeeId().equals(user.getEmployeeId())
-                    && userRepository.existsByEmployeeId(request.employeeId())) {
-                throw new ConflictException("Employee is already linked to another user account");
-            }
+        Stream.of(user.getEmployeeId(), request.employeeId()).filter(Objects::nonNull)
+                .distinct().sorted().forEach(this::lockLinkedEmployee);
+        if (request.employeeId() != null && !request.employeeId().equals(user.getEmployeeId())
+                && userRepository.existsByEmployeeId(request.employeeId())) {
+            throw new ConflictException("Employee is already linked to another user account");
         }
 
         if (actor.getId().equals(id)) {
@@ -140,6 +140,10 @@ public class UserService {
             }
         }
 
+        if (!Objects.equals(request.employeeId(), user.getEmployeeId()) || request.enabled()) {
+            departureAccess.requireEligible(user.getEmployeeId());
+            departureAccess.requireEligible(request.employeeId());
+        }
         Map<String, Object> oldSnapshot = userAuditSnapshot(user);
         Set<Role> resolvedRoles = resolveRoles(request.roles());
 
@@ -213,6 +217,11 @@ public class UserService {
             throw new ResourceNotFoundException("One or more specified roles could not be found");
         }
         return roles;
+    }
+
+    private void lockLinkedEmployee(UUID employeeId) {
+        employeeRepository.findByIdForUpdate(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", employeeId));
     }
 
     private Map<String, Object> userAuditSnapshot(User user) {

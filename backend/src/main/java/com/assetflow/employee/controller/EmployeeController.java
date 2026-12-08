@@ -52,9 +52,10 @@ public class EmployeeController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) UUID departmentId,
             @RequestParam(required = false) EmploymentStatus status,
+            @RequestParam(defaultValue = "false") boolean assignable,
             @PageableDefault(size = 20, sort = "lastName", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, pageable));
+        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, assignable, pageable));
     }
 
     @GetMapping("/{id}")
@@ -85,7 +86,7 @@ public class EmployeeController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('EMPLOYEE_WRITE')")
+    @PreAuthorize("hasAuthority('EMPLOYEE_EDIT')")
     @Operation(summary = "Update employee details")
     public ResponseEntity<EmployeeResponse> updateEmployee(
             @PathVariable UUID id,
@@ -98,8 +99,8 @@ public class EmployeeController {
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('EMPLOYEE_WRITE')")
-    @Operation(summary = "Update employee employment status (ACTIVE, INACTIVE, ON_LEAVE)")
+    @PreAuthorize("hasAuthority('EMPLOYEE_LEAVE')")
+    @Operation(summary = "Change employee leave status")
     public ResponseEntity<EmployeeResponse> updateStatus(
             @PathVariable UUID id,
             @Valid @RequestBody EmployeeStatusUpdateRequest request,

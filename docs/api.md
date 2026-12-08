@@ -20,7 +20,9 @@ Use the latest refresh token with `POST /api/v1/auth/refresh` to receive a new t
 | `/auth` | Login, refresh, logout, current profile and password change |
 | `/assets`, `/asset-categories` | Inventory, category lookup, status changes, history and CSV export |
 | `/employees`, `/departments`, `/locations` | Employee records and organization data |
-| `/assignments` | Active and historical assignments, issue, return and transfer |
+| `/assignments` | Active, overdue and historical assignments, issue, transfer, return and due-date extensions |
+| `/offboarding`, `/employees/{id}/offboarding` | IT checklist queue, review, schedule and cancellation before the departure date |
+| `/requests` | Employee problem reports and equipment or software requests, triage and fulfillment |
 | `/maintenance` | Create, update and complete maintenance requests |
 | `/licenses` | License details, expiring licenses, seat allocations and revocation |
 | `/dashboard`, `/reports` | Operational counts, summaries and CSV reports |

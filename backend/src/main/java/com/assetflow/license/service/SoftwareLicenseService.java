@@ -32,6 +32,7 @@ import com.assetflow.security.UserPrincipal;
 import com.assetflow.user.entity.RoleName;
 import com.assetflow.user.entity.User;
 import com.assetflow.user.repository.UserRepository;
+import com.assetflow.employee.service.DepartureAccess;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -48,6 +49,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class SoftwareLicenseService {
+
+    private final DepartureAccess departureAccess;
 
     private static final Set<RoleName> ADMIN_ROLES = Set.of(RoleName.SUPER_ADMIN, RoleName.IT_ADMIN);
 
@@ -66,10 +69,14 @@ public class SoftwareLicenseService {
             String search,
             LicenseStatus status,
             LicenseType licenseType,
+            boolean available,
             Pageable pageable
     ) {
-        Page<SoftwareLicense> page = licenseRepository.findAll(
-                SoftwareLicenseSpecifications.withFilters(search, status, licenseType), pageable);
+        var filters = SoftwareLicenseSpecifications.withFilters(search, status, licenseType);
+        if (available) {
+            filters = filters.and(SoftwareLicenseSpecifications.withAvailableSeats(LocalDate.now()));
+        }
+        Page<SoftwareLicense> page = licenseRepository.findAll(filters, pageable);
         // Never expose plaintext keys in list responses.
         return PageResponse.from(page, l -> licenseMapper.toResponse(l, false));
     }
@@ -150,6 +157,9 @@ public class SoftwareLicenseService {
             UserPrincipal actor,
             String clientIp
     ) {
+        Employee employee = employeeRepository.findByIdForUpdate(request.employeeId())
+                .orElseThrow(() -> new ResourceNotFoundException("Employee", request.employeeId()));
+        departureAccess.requireEligible(employee.getId());
         SoftwareLicense license = licenseRepository.findByIdForUpdate(licenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("SoftwareLicense", licenseId));
 
@@ -164,8 +174,6 @@ public class SoftwareLicenseService {
             throw new BusinessRuleException("Software license has no available seats remaining");
         }
 
-        Employee employee = employeeRepository.findWithDetailsById(request.employeeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Employee", request.employeeId()));
         if (employee.getEmploymentStatus() != EmploymentStatus.ACTIVE) {
             throw new BusinessRuleException("Software licenses can only be allocated to ACTIVE employees");
         }
@@ -251,6 +259,7 @@ public class SoftwareLicenseService {
                 clientIp
         );
 
+        departureAccess.recordChecklistAction(request.employeeId(), saved.getId(), "LICENSE_REVOKED", actor, clientIp);
         return licenseMapper.toAssignmentResponse(saved);
     }
 
@@ -270,7 +279,8 @@ public class SoftwareLicenseService {
         if (!licenseRepository.existsById(licenseId)) {
             throw new ResourceNotFoundException("SoftwareLicense", licenseId);
         }
-        var eligible = EmployeeSpecifications.withFilters(search, null, EmploymentStatus.ACTIVE)
+        var eligible = EmployeeSpecifications.withFilters(search, null, null)
+                .and(departureAccess.eligibleEmployees())
                 .and((employee, query, cb) -> {
                     var activeAllocation = query.subquery(UUID.class);
                     var allocation = activeAllocation.from(LicenseAssignment.class);
