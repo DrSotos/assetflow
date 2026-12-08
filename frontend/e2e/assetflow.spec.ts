@@ -882,12 +882,24 @@ test('asset audits show warranty and notes changes and equipment links restore t
 
 
 test('new employee workflows support keyboard use across phone, tablet and desktop', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  async function signInAfterRateLimit(target: Page, username: string) {
+    // All browser tests share the same gateway IP and the API's 60-second auth window.
+    await expect.poll(async () => {
+      const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
+        && response.request().method() === 'POST');
+      await signIn(target, username);
+      const response = await completed;
+      if (response.status() !== 429) expect(response.status()).toBe(200);
+      return response.status();
+    }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
+  }
   const expectFit = async (target: Page) => expect.poll(() => target.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/dashboard');
-  await signIn(page, 'admin');
+  await signInAfterRateLimit(page, 'admin');
   await expect(heading(page, 'Dashboard')).toBeVisible();
   const token = await page.evaluate(() => localStorage.getItem('assetflow_access_token'));
   const headers = { Authorization: `Bearer ${token}` };
@@ -920,7 +932,7 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
   const phone = await browser.newPage({ viewport: { width: 360, height: 740 } });
   try {
     await phone.goto('/my-equipment');
-    await signIn(phone, username);
+    await signInAfterRateLimit(phone, username);
     const reportButton = button(phone, 'Report a problem');
     await reportButton.focus();
     await phone.keyboard.press('Enter');
