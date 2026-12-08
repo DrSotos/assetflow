@@ -6,16 +6,19 @@ import com.assetflow.security.UserPrincipal;
 
 import java.util.Map;
 import com.assetflow.employee.entity.Employee;
-import com.assetflow.employee.entity.EmploymentStatus;
-import com.assetflow.employee.entity.Offboarding;
+import com.assetflow.employee.entity.WorkforceView;
 import com.assetflow.employee.repository.OffboardingRepository;
+import com.assetflow.employee.repository.EmployeeSpecifications;
 import com.assetflow.exception.BusinessRuleException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -28,17 +31,17 @@ public class DepartureAccess {
     public record ChecklistChanged(UUID employeeId) {}
 
     public Specification<Employee> eligibleEmployees() {
-        var today = businessDate.today();
-        return (employee, query, cb) -> {
-            var departure = query.subquery(UUID.class);
-            var row = departure.from(Offboarding.class);
-            departure.select(row.get("id")).where(
-                    cb.equal(row.get("employee").get("id"), employee.get("id")),
-                    cb.isNull(row.get("cancelledAt")),
-                    cb.lessThanOrEqualTo(row.get("departureDate"), today));
-            return cb.and(cb.equal(employee.get("employmentStatus"), EmploymentStatus.ACTIVE),
-                    cb.not(cb.exists(departure)));
-        };
+        return EmployeeSpecifications.workforce(WorkforceView.ACTIVE, businessDate.today());
+    }
+
+    public LocalDate today() {
+        return businessDate.today();
+    }
+
+    public Map<UUID, LocalDate> effectiveDepartures(Collection<UUID> employeeIds, LocalDate today) {
+        if (employeeIds.isEmpty()) return Map.of();
+        return offboardings.findEffectiveDepartures(employeeIds, today).stream().collect(Collectors.toMap(
+                OffboardingRepository.DueDate::getEmployeeId, OffboardingRepository.DueDate::getDepartureDate));
     }
 
     public void recordChecklistAction(UUID employeeId, UUID obligationId, String action, UserPrincipal actor, String ip) {

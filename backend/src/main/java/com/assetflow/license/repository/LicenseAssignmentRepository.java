@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,6 +24,9 @@ public interface LicenseAssignmentRepository extends JpaRepository<LicenseAssign
     List<LicenseAssignment> findByEmployeeIdAndStatus(UUID employeeId, LicenseAssignmentStatus status);
 
     boolean existsByEmployeeIdAndStatus(UUID employeeId, LicenseAssignmentStatus status);
+
+    @EntityGraph(attributePaths = "license")
+    List<LicenseAssignment> findByEmployeeIdInAndStatus(Collection<UUID> employeeIds, LicenseAssignmentStatus status);
 
     boolean existsByLicenseIdAndEmployeeIdAndStatus(UUID licenseId, UUID employeeId, LicenseAssignmentStatus status);
 

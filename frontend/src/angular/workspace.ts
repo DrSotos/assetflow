@@ -23,8 +23,12 @@ export class Workspace {
   readonly toast = signal<{ text: string; error: boolean } | null>(null);
   private toastTimer?: ReturnType<typeof setTimeout>;
   private editorOrigin: HTMLElement | null = null;
+  private readonly changes = typeof BroadcastChannel === 'undefined' ? undefined : new BroadcastChannel('assetflow-workspace-changes');
 
-  constructor() { document.documentElement.classList.toggle('dark', this.dark()); }
+  constructor() {
+    document.documentElement.classList.toggle('dark', this.dark());
+    this.changes?.addEventListener('message', () => this.revision.update(value => value + 1));
+  }
 
   toggleTheme() {
     this.dark.update(value => !value);
@@ -42,7 +46,10 @@ export class Workspace {
     this.editorOrigin = null;
     requestAnimationFrame(() => { if (origin?.isConnected) origin.focus({ preventScroll: true }); });
   }
-  refresh() { this.revision.update(value => value + 1); }
+  refresh() {
+    this.revision.update(value => value + 1);
+    this.changes?.postMessage('refresh');
+  }
   notify(text: string, error = false) {
     clearTimeout(this.toastTimer);
     this.toast.set({ text, error });

@@ -67,4 +67,11 @@ export class PageComponent {
   }
 
   path(to: string) { return this.workspace.router.parseUrl(to); }
+
+  rangeEndLimit(start: string) {
+    if (!start) return '';
+    const date = new Date(start + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + 365);
+    return date.toISOString().slice(0, 10);
+  }
 }

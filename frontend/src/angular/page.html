@@ -28,17 +28,31 @@
       </div>
     }
     @if (view.details; as details) { <ng-container *ngTemplateOutlet="detailGrid; context: {$implicit: details}"/> }
-    @if (view.controls; as fields) {
+    @if (view.controls || view.dateRange) {
       <div class="space-y-3 rounded-lg border bg-card p-4">
         <div class="flex flex-wrap gap-2">
-          @for (field of fields; track field.label) {
+          @for (field of view.controls || []; track field.label) {
             <select class="af-input sm:w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
               @if (field.allowEmpty) { <option value="">All {{field.label.toLowerCase()}}</option> }
               @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
             </select>
           }
         </div>
-        <p class="text-xs text-muted-foreground">{{view.controlHelp}}</p>
+        @if (view.dateRange; as range) {
+          <form ngNoForm class="flex flex-wrap items-end gap-3"
+            (submit)="$event.preventDefault(); range.apply(fromDate.value, toDate.value)">
+            <label class="min-w-0 text-sm" for="planning-from">Forecast from
+              <input #fromDate id="planning-from" class="af-input mt-1 block w-full" type="date" required [value]="range.from"
+                (input)="toDate.min = fromDate.value; toDate.max = rangeEndLimit(fromDate.value)">
+            </label>
+            <label class="min-w-0 text-sm" for="planning-to">Forecast through
+              <input #toDate id="planning-to" class="af-input mt-1 block w-full" type="date" required [value]="range.to"
+                [min]="range.from" [max]="rangeEndLimit(range.from)">
+            </label>
+            <button type="submit" class="af-button" data-variant="primary">Apply dates</button>
+          </form>
+        }
+        @if (view.controlHelp) { <p class="text-xs text-muted-foreground">{{view.controlHelp}}</p> }
       </div>
     }
     @if (view.metrics; as metrics) {

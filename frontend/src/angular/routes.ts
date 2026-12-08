@@ -19,15 +19,18 @@ import { notificationsPage } from './pages/notifications';
 import { requestsPage, requestPage } from './pages/requests';
 import { offboardingHistoryPage, offboardingPage } from './pages/offboarding';
 import { settingsPage } from './pages/settings';
+import { planningPage } from './pages/planning';
+import { planningRoles } from './api/planning-api';
+import type { RoleName } from '@/types/api';
 
-interface PageAccess { permission?: string; anyPermission?: string[]; own?: 'profile' | 'asset' }
+interface PageAccess { permission?: string; anyPermission?: string[]; roles?: RoleName[]; own?: 'profile' | 'asset' }
 interface WorkspaceRoute extends PageAccess { path: string; load: PageLoader; poll?: number; reloadOnQuery?: boolean }
 
 const workspaceRoutes: WorkspaceRoute[] = [
   { path: 'dashboard', permission: 'DASHBOARD_READ', load: dashboardPage, poll: 30_000 },
   { path: 'assets', permission: 'ASSET_READ', load: assetsPage },
   { path: 'assets/:id', permission: 'ASSET_READ', own: 'asset', load: assetPage },
-  { path: 'employees', permission: 'EMPLOYEE_READ', load: employeesPage },
+  { path: 'employees', permission: 'EMPLOYEE_READ', load: employeesPage, reloadOnQuery: true },
   { path: 'employees/:id', permission: 'EMPLOYEE_READ', own: 'profile', load: employeePage, poll: 30_000 },
   { path: 'my-equipment', own: 'profile', load: equipmentPage },
   { path: 'assignments', permission: 'ASSIGNMENT_READ', load: assignmentsPage },
@@ -39,6 +42,7 @@ const workspaceRoutes: WorkspaceRoute[] = [
   { path: 'departments', permission: 'DEPARTMENT_READ', load: departmentsPage },
   { path: 'locations', permission: 'LOCATION_READ', load: locationsPage },
   { path: 'reports', permission: 'REPORT_READ', load: reportsPage, reloadOnQuery: true },
+  { path: 'resource-planning', roles: planningRoles, load: planningPage, reloadOnQuery: true, poll: 30_000 },
   { path: 'audit', permission: 'AUDIT_READ', load: auditPage },
   { path: 'settings', load: settingsPage },
   { path: 'notifications', load: notificationsPage },
@@ -50,6 +54,7 @@ const workspaceRoutes: WorkspaceRoute[] = [
 ];
 
 export function allowed(access: PageAccess, session: Session, id?: string): boolean {
+  if (access.roles && !access.roles.some(role => session.role(role))) return false;
   if (access.permission && session.has(access.permission)) return true;
   if (access.anyPermission?.some(permission => session.has(permission))) return true;
   if (!access.permission && !access.anyPermission && !access.own) return true;

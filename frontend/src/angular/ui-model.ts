@@ -66,6 +66,7 @@ export interface Section {
   empty?: string;
 }
 export interface Control { label: string; value: string; items: Option[]; allowEmpty?: boolean; change: (value: string) => void }
+export interface DateRange { from: string; to: string; apply: (from: string, to: string) => void }
 export interface View {
   title: string;
   description?: string;
@@ -73,6 +74,7 @@ export interface View {
   back?: Action;
   headerFilters?: Control[];
   controls?: Control[];
+  dateRange?: DateRange;
   controlHelp?: string;
   sectionGrid?: boolean;
   details?: Detail[];

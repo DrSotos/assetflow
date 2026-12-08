@@ -59,6 +59,7 @@ jobs:
           done
           curl --fail --silent --show-error http://127.0.0.1:3000/assets | grep -q '<assetflow-root'
           curl --fail --silent --show-error http://127.0.0.1:3000/assignments/history | grep -q '<assetflow-root'
+          curl --fail --silent --show-error http://127.0.0.1:3000/resource-planning | grep -q '<assetflow-root'
           curl --fail --silent --show-error http://127.0.0.1:3000/runtime-config.js | grep -Fq '"/api/v1"'
       - name: Test the packaged frontend and API in Chromium
         id: browser_tests

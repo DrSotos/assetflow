@@ -1,7 +1,7 @@
 import { employmentStatuses } from '@/lib/domain';
 import { formatDate } from '@/lib/utils';
 import type { AssignmentResponse, EmployeeResponse, EmploymentStatus, LicenseAssignmentResponse } from '@/types/api';
-import type { EmployeePayload } from '../api/employee-api';
+import type { EmployeePayload, WorkforceView } from '../api/employee-api';
 import { action, badge, link, options, records, type Action, type Column, type PageLoader, type Section } from '../ui-model';
 import { allOptions } from '../forms/lookups';
 import { lookupField, optional, read, type Editor, type Field } from '../forms/editor-model';
@@ -46,26 +46,39 @@ const employeeColumns: Column<EmployeeResponse>[] = [
   { label: 'Job title', compact: 'detail', show: row => row.jobTitle },
   { label: 'Assets', compact: 'detail', show: row => row.assignedAssetCount },
   { label: 'Status', show: row => badge(row.employmentStatus) },
+  { label: 'Departure date', compact: 'detail', show: row => row.terminatedAt ? formatDate(row.terminatedAt) : null },
   { label: 'Actions', compact: 'wide-only', show: row => link('View profile', '/employees/' + row.id, undefined, 'View ' + row.fullName) },
 ];
 
-export const employeesPage: PageLoader = async workspace => {
+const workforceViews: { value: WorkforceView; label: string }[] = [
+  { value: 'CURRENT', label: 'Current workforce' }, { value: 'ACTIVE', label: 'Active' },
+  { value: 'ON_LEAVE', label: 'On leave' }, { value: 'INACTIVE', label: 'Inactive / History' },
+  { value: 'ALL', label: 'All records' },
+];
+
+export const employeesPage: PageLoader = async (workspace, _, params) => {
   const { session } = workspace;
   const departments = session.has('DEPARTMENT_READ') ? await allOptions(workspace.lookups.department) : null;
   const departureAccess = session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE');
+  const requested = params.get('workforce') ?? params.get('status');
+  const workforce = workforceViews.find(view => view.value === requested)?.value ?? 'CURRENT';
   return {
     title: 'Employees', description: 'Manage the employee directory and review equipment allocations.',
     actions: [
       ...(session.has('EMPLOYEE_WRITE') ? [action('Add employee', () => workspace.edit(employeeEditor(workspace)), 'primary')] : []),
       ...(departureAccess ? [{ label: 'Completed / History', to: '/offboarding/history' }] : []),
     ],
+    headerFilters: [{ label: 'Workforce view', value: workforce, items: workforceViews, change: value => {
+      void workspace.router.navigate(['/employees'], {
+        queryParams: { workforce: value, status: null, page: null }, queryParamsHandling: 'merge',
+      });
+    } }],
     table: records(employeeColumns, (query, page) => workspace.api.employeeService.list({
-      page, search: query.search, status: query['status'] as EmploymentStatus | '', departmentId: query['departmentId'],
+      page, search: query.search, workforce, departmentId: query['departmentId'],
       openOffboarding: departureAccess && query['openOffboarding'] === 'true' ? true : undefined,
     }), {
-      routeState: true, search: 'Search employees', filters: [
+      routeState: true, poll: 30_000, search: 'Search employees', filters: [
         ...(departments ? [{ name: 'departmentId', label: 'Departments', items: departments }] : []),
-        { name: 'status', label: 'Statuses', items: options(employmentStatuses) },
         ...(departureAccess ? [{ name: 'openOffboarding', label: 'Offboarding', items: [{ value: 'true', label: 'Open departures' }] }] : []),
       ],
     }),

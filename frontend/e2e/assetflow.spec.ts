@@ -9,3 +9,4 @@ import './scenarios/asset-history';
 import './scenarios/employee-operations';
 import './scenarios/role-workspaces';
 import './scenarios/offboarding-lifecycle';
+import './scenarios/workforce';

@@ -10,6 +10,8 @@ import com.assetflow.audit.service.AuditLogService;
 import com.assetflow.common.dto.PageResponse;
 import com.assetflow.config.AppProperties;
 import com.assetflow.employee.repository.EmployeeRepository;
+import com.assetflow.employee.entity.Employee;
+import com.assetflow.employee.service.WorkforceService;
 import com.assetflow.license.entity.LicenseStatus;
 import com.assetflow.license.mapper.LicenseMapper;
 import com.assetflow.license.repository.SoftwareLicenseRepository;
@@ -76,7 +78,7 @@ class DashboardServiceTest {
         ReflectionTestUtils.invokeMethod(encryptionService, "init");
 
         dashboardService = new DashboardService(
-                assetRepository, employeeRepository, assignmentRepository,
+                assetRepository, new WorkforceService(employeeRepository), assignmentRepository,
                 maintenanceRepository, licenseRepository, auditLogService,
                 new AssetMapper(props), new AssignmentMapper(), new MaintenanceMapper(),
                 new LicenseMapper(encryptionService, props), props, new com.assetflow.config.BusinessDate("UTC")
@@ -123,7 +125,7 @@ class DashboardServiceTest {
         when(assetRepository.countByStatus(AssetStatus.ASSIGNED)).thenReturn(9L);
         when(assetRepository.countByStatus(AssetStatus.IN_REPAIR)).thenReturn(2L);
         when(assetRepository.countByStatus(AssetStatus.RETIRED)).thenReturn(1L);
-        when(employeeRepository.count()).thenReturn(15L);
+        when(employeeRepository.count(ArgumentMatchers.<Specification<Employee>>any())).thenReturn(12L, 1L, 2L, 3L);
         when(licenseRepository.countByStatus(LicenseStatus.ACTIVE)).thenReturn(4L);
         when(licenseRepository.countExpiringBetween(any(), any())).thenReturn(1L);
         when(assetRepository.countWarrantiesExpiringBetween(any(), any())).thenReturn(2L);
@@ -148,8 +150,11 @@ class DashboardServiceTest {
         assertThat(overview.availableAssets()).isEqualTo(8L);
         assertThat(overview.pendingMaintenanceRequests()).isEqualTo(3L);
         assertThat(overview.totalEmployees()).isEqualTo(15L);
-        assertThat(overview.activeEmployees()).isZero();
-        assertThat(overview.openOffboardings()).isZero();
+        assertThat(overview.currentWorkforce()).isEqualTo(13L);
+        assertThat(overview.activeEmployees()).isEqualTo(12L);
+        assertThat(overview.employeesOnLeave()).isEqualTo(1L);
+        assertThat(overview.inactiveEmployees()).isEqualTo(2L);
+        assertThat(overview.openOffboardings()).isEqualTo(3L);
         assertThat(overview.recentSystemActivities()).hasSize(1);
     }
 

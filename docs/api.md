@@ -26,11 +26,14 @@ Use the latest refresh token with `POST /api/v1/auth/refresh` to receive a new t
 | `/maintenance` | Create, update and complete maintenance requests |
 | `/licenses` | License details, expiring licenses, seat allocations and revocation |
 | `/dashboard`, `/reports` | Operational counts, summaries and CSV reports |
+| `/resource-planning` | Permission-scoped current snapshot and forecast with optional `departmentId`, `from`, and `to` |
 | `/notifications` | List notifications, unread count and mark as read |
 | `/audit-logs` | Filter and inspect recorded audit events |
 | `/users`, `/roles`, `/permissions` | User account administration, eligible employee lookup and role definitions |
 
 Paged responses contain `content`, `page`, `size`, `totalElements`, `totalPages`, `first` and `last`. List routes accept zero-based pages and route-specific filters. Check Swagger for the supported parameters.
+
+Employees can be filtered with `workforce=CURRENT|ACTIVE|ON_LEAVE|INACTIVE|ALL`. The unfiltered API still returns all records, and the Employees screen starts with Current workforce. Existing `status` requests remain supported. Resource Planning defaults to the current business date through 30 days later and accepts explicit date ranges of up to 366 days.
 
 Assignment records closed by current transfers have status `TRANSFERRED`. Ordinary returns have status `RETURNED`. Older transfers can still appear as `RETURNED`. The historical transfer audit event identifies the new assignment and the employees. It does not record the ID of the assignment that closed. Existing assignment and audit records retain their original values.
 
