@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -10,7 +11,7 @@ import { type PageLoader, type View, Workspace } from './ui-model';
 
 @Component({
   selector: 'af-page',
-  imports: [RouterLink, NgTemplateOutlet, ContentComponent, RecordsComponent, IconComponent],
+  imports: [RouterLink, FormsModule, NgTemplateOutlet, ContentComponent, RecordsComponent, IconComponent],
   templateUrl: './page.html',
 })
 export class PageComponent {

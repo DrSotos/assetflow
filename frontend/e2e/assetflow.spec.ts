@@ -1056,6 +1056,9 @@ test('workspace keeps role-specific workflows and global search available', asyn
   await page.goto('/maintenance');
   await signInAfterRateLimit(page, 'tech');
   await expect(button(page, 'Report issue')).toBeVisible();
+  await page.getByRole('link', { name: 'USB-C DisplayPort intermittent flicker', exact: true }).click();
+  await expect(button(page, 'Complete repair')).toBeVisible();
+  await expect(button(page, 'Edit issue')).toHaveCount(0);
   await page.goto('/offboarding');
   await expect(heading(page, 'Access restricted')).toBeVisible();
 });

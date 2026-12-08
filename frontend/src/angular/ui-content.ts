@@ -13,7 +13,7 @@ import { type Cell, type Content } from './ui-model';
     } @else if (cell().code) {
       <code class="break-all">{{text() || '—'}}</code>
     } @else if (text() != null && text() !== '') {
-      {{text()}}
+      <span>{{text()}}</span>
     }
     @if (cell().secondary; as note) { <div class="text-xs text-muted-foreground">{{note}}</div> }
     @if (cell().status; as status) {

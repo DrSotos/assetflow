@@ -1,4 +1,5 @@
 import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { NavigationEnd } from '@angular/router';
@@ -11,7 +12,7 @@ import type { PageResponse } from '@/types/api';
 let tableId = 0;
 @Component({
   selector: 'af-records',
-  imports: [ContentComponent],
+  imports: [ContentComponent, FormsModule],
   host: { class: 'block min-w-0' },
   templateUrl: './records.html',
 })

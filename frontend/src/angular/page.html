@@ -14,7 +14,7 @@
       </div>
       <div class="flex flex-wrap gap-2">
         @for (field of view.headerFilters || []; track field.label) {
-          <select #headSelect class="af-input w-auto" [value]="field.value" [attr.aria-label]="field.label" (change)="field.change(headSelect.value)">
+          <select class="af-input w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
             @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
           </select>
         }
@@ -32,7 +32,7 @@
       <div class="space-y-3 rounded-lg border bg-card p-4">
         <div class="flex flex-wrap gap-2">
           @for (field of fields; track field.label) {
-            <select #fieldSelect class="af-input sm:w-auto" [value]="field.value" [attr.aria-label]="field.label" (change)="field.change(fieldSelect.value)">
+            <select class="af-input sm:w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
               @if (field.allowEmpty) { <option value="">All {{field.label.toLowerCase()}}</option> }
               @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
             </select>

@@ -10,7 +10,7 @@
         }
         @for (field of table().filters || []; track field.name) {
           @if (field.mandatory) {
-            <select #mandatory class="af-input w-auto" [value]="query()[field.name] || ''" [attr.aria-label]="field.label" (change)="setFilter(field.name, mandatory.value)">
+            <select class="af-input w-auto" [ngModel]="query()[field.name] || ''" [attr.aria-label]="field.label" (ngModelChange)="setFilter(field.name, $event)">
               @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
             </select>
           }
@@ -24,7 +24,7 @@
       <div [id]="filterId" class="record-filters mt-2 flex-wrap items-center gap-2" [class]="showFilters() ? 'flex' : 'hidden xl:flex'">
         @for (field of table().filters || []; track field.name) {
           @if (!field.mandatory) {
-            <select #selection class="af-input w-full sm:w-auto" [value]="query()[field.name] || ''" [attr.aria-label]="field.label" (change)="setFilter(field.name, selection.value)">
+            <select class="af-input w-full sm:w-auto" [ngModel]="query()[field.name] || ''" [attr.aria-label]="field.label" (ngModelChange)="setFilter(field.name, $event)">
               <option value="">All {{field.label.toLowerCase()}}</option>
               @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
             </select>
@@ -65,7 +65,7 @@
         @if (table().defaults?.['sort']) {
           <div class="record-sort">
             <label [for]="filterId + '-sort'" class="shrink-0 text-xs font-medium text-muted-foreground">Sort by</label>
-            <select #sortSelect class="af-input" [id]="filterId + '-sort'" aria-label="Sort records" [value]="query().sort" (change)="update({sort: sortSelect.value})">
+            <select class="af-input" [id]="filterId + '-sort'" aria-label="Sort records" [ngModel]="query().sort" (ngModelChange)="update({sort: $event})">
               @for (column of table().columns; track column.label) {
                 @if (column.sort) {
                   <option [value]="column.sort + ',asc'">{{column.label}} ↑</option>
