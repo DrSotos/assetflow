@@ -7,7 +7,10 @@ const productionRoutes = [
 ];
 
 export const config = {
-  framework: 'vite',
+  framework: 'angular',
+  buildCommand: 'npm run build',
+  outputDirectory: 'dist/browser',
+  headers: [{ source: '/runtime-config.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] }],
   redirects: process.env.VERCEL_ENV === 'production' ? productionRoutes.map(route => ({
     ...route,
     has: [{ type: 'host', value: productionAlias.source }],

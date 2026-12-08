@@ -182,3 +182,76 @@
     }
   }
 }
+
+
+@layer components {
+  .af-input {
+    @apply flex h-11 min-w-0 max-w-full rounded-md border border-input bg-background px-3 py-1 text-base shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-sm;
+  }
+
+  .af-input:not(.w-auto) {
+    width: 100%;
+  }
+
+  textarea.af-input {
+    height: auto;
+  }
+
+  .masked-input {
+    -webkit-text-security: disc;
+  }
+
+  .af-button {
+    @apply inline-flex min-h-9 min-w-0 items-center justify-center gap-2 whitespace-normal rounded-md border bg-card px-3 py-1.5 text-center text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .af-button[data-variant="primary"] {
+    @apply border-primary bg-primary text-primary-foreground hover:bg-primary/90;
+  }
+
+  .af-button[data-variant="danger"] {
+    @apply border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90;
+  }
+
+  .af-button[data-variant="link"] {
+    @apply border-transparent bg-transparent text-primary hover:bg-muted;
+  }
+
+  .af-badge {
+    @apply inline-flex max-w-full items-center rounded-full border bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground;
+  }
+
+  .af-badge:is([data-status="ACTIVE"], [data-status="AVAILABLE"], [data-status="COMPLETED"], [data-status="FULFILLED"]) {
+    @apply border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400;
+  }
+  .af-badge:is([data-status="ASSIGNED"], [data-status="TRANSFERRED"], [data-status="SCHEDULED"], [data-status="APPROVED"], [data-status="ACCEPTED"], [data-status="REPORTED"], [data-status="GOOD"], [data-status="NEW"]) {
+    @apply border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400;
+  }
+  .af-badge:is([data-status="ON_LEAVE"], [data-status="IN_REPAIR"], [data-status="IN_PROGRESS"], [data-status="PENDING"], [data-status="ACCESS_CUTOFF"], [data-status="FAIR"], [data-status="SUSPENDED"], [data-status="MEDIUM"]) {
+    @apply border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400;
+  }
+  .af-badge:is([data-status="EXPIRED"], [data-status="REJECTED"], [data-status="LOST"], [data-status="DAMAGED"], [data-status="REVOKED"], [data-status="CRITICAL"]) {
+    @apply border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400;
+  }
+
+  .af-dialog {
+    @apply m-auto w-full max-w-[32rem] overflow-hidden rounded-lg p-0;
+    max-height: 100dvh;
+  }
+
+  .af-dialog::backdrop {
+    @apply bg-black/50 backdrop-blur-[1px];
+  }
+
+  @media (pointer: coarse) {
+    .af-input, .af-button {
+      min-height: 2.75rem;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .af-input.sm\:w-auto {
+      width: auto;
+    }
+  }
+}

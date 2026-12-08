@@ -1,0 +1,129 @@
+@if (error()) {
+  <div role="alert" class="rounded-lg border bg-card p-4 text-sm text-destructive">{{error()}}
+    <button class="af-button" type="button" (click)="load()">Retry</button>
+  </div>
+} @else if (view(); as view) {
+  <div class="space-y-6">
+    @if (view.back?.to; as to) {
+      <a class="text-sm text-primary hover:underline" [routerLink]="path(to)">{{view.back?.label}}</a>
+    }
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{{view.title}}</h1>
+        @if (view.description) { <p class="mt-1 text-sm text-muted-foreground">{{view.description}}</p> }
+      </div>
+      <div class="flex flex-wrap gap-2">
+        @for (field of view.headerFilters || []; track field.label) {
+          <select class="af-input w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
+            @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
+          </select>
+        }
+        @if (view.actions?.length) { <af-content [value]="{actions: view.actions}"/> }
+      </div>
+    </header>
+    @if (view.empty) {
+      <div class="rounded-lg border bg-card p-8 text-center">
+        <h2 class="font-medium">{{view.empty}}</h2>
+        @if (view.emptyDescription) { <p class="mt-1 text-sm text-muted-foreground">{{view.emptyDescription}}</p> }
+      </div>
+    }
+    @if (view.details; as details) { <ng-container *ngTemplateOutlet="detailGrid; context: {$implicit: details}"/> }
+    @if (view.controls; as fields) {
+      <div class="space-y-3 rounded-lg border bg-card p-4">
+        <div class="flex flex-wrap gap-2">
+          @for (field of fields; track field.label) {
+            <select class="af-input sm:w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
+              @if (field.allowEmpty) { <option value="">All {{field.label.toLowerCase()}}</option> }
+              @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
+            </select>
+          }
+        </div>
+        <p class="text-xs text-muted-foreground">{{view.controlHelp}}</p>
+      </div>
+    }
+    @if (view.metrics; as metrics) {
+      <dl class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
+        @for (metric of metrics; track metric.label) {
+          <div class="min-w-0 rounded-lg border bg-card p-3 [overflow-wrap:anywhere] sm:p-4">
+            <dt class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground">
+              <span>{{metric.label}}</span>
+              @if (metric.icon; as icon) { <span class="rounded-lg bg-primary/10 p-1.5 text-primary"><af-icon [name]="icon" [size]="17"/></span> }
+            </dt>
+            <dd class="mt-2 text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"><af-content [value]="metric.value"/></dd>
+            @if (metric.detail) { <dd class="mt-1 text-xs text-muted-foreground">{{metric.detail}}</dd> }
+          </div>
+        }
+      </dl>
+    }
+    @if (view.table; as table) { <af-records [table]="table"/> }
+    <div [class]="view.sectionGrid ? 'grid gap-6 lg:grid-cols-2' : 'space-y-6'">
+    @for (section of view.sections || []; track section.title + $index) {
+      <section class="min-w-0 space-y-3" [class]="section.wide ? 'lg:col-span-2' : ''">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold [overflow-wrap:anywhere]">{{section.title}}</h2>
+          @if (section.actions?.length) { <af-content [value]="{actions: section.actions}"/> }
+        </div>
+        @if (section.details; as details) { <ng-container *ngTemplateOutlet="detailGrid; context: {$implicit: details}"/> }
+        @if (section.table; as table) { <af-records [table]="table"/> }
+        @if (section.list; as list) {
+          @if (list.length) {
+            <ul class="divide-y overflow-hidden rounded-lg border bg-card">
+              @for (item of list; track item.id) {
+                <li class="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm [overflow-wrap:anywhere]">
+                  <span class="min-w-0 font-medium"><af-content [value]="item.title"/></span>
+                  @if (item.detail != null) { <span class="text-muted-foreground"><af-content [value]="item.detail"/></span> }
+                </li>
+              }
+            </ul>
+          } @else { <p class="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{{section.empty || 'No activity'}}</p> }
+        } @else if (section.empty) { <p class="rounded-lg border bg-card p-4 text-sm text-muted-foreground">{{section.empty}}</p> }
+        @if (section.bars; as bars) {
+          <ul class="space-y-3 rounded-lg border bg-card p-4">
+            @for (bar of bars; track bar.label) {
+              <li class="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-3 text-sm">
+                <span class="[overflow-wrap:anywhere]">{{bar.label}}</span>
+                <span aria-hidden="true" class="h-2 overflow-hidden rounded-full bg-muted">
+                  <span class="block h-full rounded-full bg-primary" [style.width.%]="width(bar.count, bars)"></span>
+                </span>
+                <span class="min-w-6 text-right font-medium tabular-nums">{{bar.count.toLocaleString()}}</span>
+              </li>
+            } @empty { <li class="text-sm text-muted-foreground">No data available</li> }
+          </ul>
+        }
+        @if (section.trend; as trend) {
+          <div class="rounded-lg border bg-card p-4">
+            @if (trend.length) {
+              <svg viewBox="0 0 700 230" role="img" aria-label="Monthly assignment counts" class="w-full max-h-80 text-primary">
+                <line x1="30" y1="186" x2="670" y2="186" stroke="currentColor" opacity=".28"/>
+                <polyline [attr.points]="trendPoints(trend)" fill="none" stroke="currentColor" stroke-width="3"/>
+                @for (month of trend; track month.month; let i = $index) {
+                  <g [attr.transform]="'translate(' + (40 + i * 620 / (trend.length > 1 ? trend.length - 1 : 1)) + ',0)'">
+                    <title>{{month.month}} · {{month.count}} assignments</title>
+                    <circle [attr.cy]="185 - width(month.count, trend) * 1.5" r="4" fill="currentColor"/>
+                    <text y="205" text-anchor="middle" fill="currentColor" font-size="12">{{month.month}}</text>
+                  </g>
+                }
+              </svg>
+              <ul class="sr-only">@for (month of trend; track month.month) { <li>{{month.month}} · {{month.count}}</li> }</ul>
+            } @else { <p class="text-sm text-muted-foreground">No assignment activity yet.</p> }
+          </div>
+        }
+      </section>
+    }
+    </div>
+  </div>
+} @else {
+  <div role="status" aria-label="Loading" class="h-48 animate-pulse rounded-lg border bg-muted"></div>
+}
+<ng-template #detailGrid let-details>
+  <div class="min-w-0 rounded-lg border bg-card p-4 sm:p-5">
+    <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+      @for (entry of details; track entry[0]) {
+        <div class="min-w-0">
+          <dt class="text-xs font-medium text-muted-foreground">{{entry[0]}}</dt>
+          <dd class="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]"><af-content [value]="entry[1]"/></dd>
+        </div>
+      }
+    </dl>
+  </div>
+</ng-template>

@@ -1,0 +1,133 @@
+<div class="min-w-0 rounded-lg border bg-card">
+  @if (table().search || table().filters?.length || table().manualFilters?.length || table().primaryActions?.length || table().columnSettings) {
+    <div class="border-b p-3 sm:p-4">
+      <div class="record-toolbar flex flex-wrap items-center gap-2">
+        @if (table().search; as label) {
+          <form class="record-search flex w-full max-w-sm gap-2 sm:w-auto" (submit)="searchNow($event, searchInput.value)">
+            <input #searchInput class="af-input" type="text" [value]="query().search" placeholder="Search" [attr.aria-label]="label">
+            <button class="af-button shrink-0" type="submit" [attr.aria-label]="'Submit ' + label.toLowerCase()"><af-icon name="search" [size]="16"/></button>
+          </form>
+        }
+        @for (field of table().filters || []; track field.name) {
+          @if (field.mandatory) {
+            <select class="af-input w-auto" [ngModel]="query()[field.name] || ''" [attr.aria-label]="field.label" (ngModelChange)="setFilter(field.name, $event)">
+              @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
+            </select>
+          }
+        }
+        @if ((table().filters?.length || table().manualFilters?.length || table().columnSettings) && !table().filters?.[0]?.mandatory) {
+          <button type="button" class="af-button xl:hidden" [attr.aria-expanded]="showFilters()" [attr.aria-controls]="filterId"
+            (click)="showFilters.set(!showFilters())">Filters{{filterCount() ? ' (' + filterCount() + ')' : ''}}</button>
+        }
+        <span class="ml-auto"><af-content [value]="{actions: table().primaryActions}"/></span>
+      </div>
+      <div [id]="filterId" class="record-filters mt-2 flex-wrap items-center gap-2" [class]="showFilters() ? 'flex' : 'hidden xl:flex'">
+        @for (field of table().filters || []; track field.name) {
+          @if (!field.mandatory) {
+            <select class="af-input w-full sm:w-auto" [ngModel]="query()[field.name] || ''" [attr.aria-label]="field.label" (ngModelChange)="setFilter(field.name, $event)">
+              <option value="">All {{field.label.toLowerCase()}}</option>
+              @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
+            </select>
+          }
+        }
+        @if (table().manualFilters; as filters) {
+          <form class="flex flex-wrap gap-2" (submit)="submitFilters($event)">
+            @for (name of filters; track name) {
+              <input class="af-input w-auto" [name]="name" [attr.aria-label]="name === 'actionType' ? 'Action type' : 'Entity type'" [placeholder]="name === 'actionType' ? 'Action type' : 'Entity type'">
+            }
+            <button class="af-button" type="submit">Apply filters</button>
+          </form>
+        }
+        @if (table().columnSettings) {
+          <details class="relative w-full sm:w-auto">
+            <summary class="cursor-pointer rounded-md border px-3 py-2 text-sm">Columns</summary>
+            <div class="mt-1 min-w-36 space-y-2 rounded-md border bg-card p-3 xl:absolute xl:right-0 xl:z-10 xl:shadow-lg">
+              @for (column of table().columns.slice(1, -1); track column.label) {
+                <label class="flex items-center gap-2 whitespace-nowrap text-sm">
+                  <input type="checkbox" [checked]="!hidden().includes(column.label)" (change)="toggleColumn(column.label)"> {{column.label}}
+                </label>
+              }
+            </div>
+          </details>
+        }
+        @if (filterCount()) { <button class="af-button" data-variant="link" type="button" (click)="clearFilters()">Clear filters</button> }
+      </div>
+    </div>
+  }
+  @if (pending() && !data()) {
+    <div class="p-4" role="status" aria-label="Loading records"><div class="h-24 animate-pulse rounded-md bg-muted"></div></div>
+  }
+  @if (error()) {
+    <div role="alert" class="p-4 text-sm text-destructive">{{error()}} <button class="af-button" type="button" (click)="load(false)">Retry</button></div>
+  } @else if (data(); as result) {
+    @if (result.content.length) {
+      <div class="record-layout">
+        @if (table().defaults?.['sort']) {
+          <div class="record-sort">
+            <label [for]="filterId + '-sort'" class="shrink-0 text-xs font-medium text-muted-foreground">Sort by</label>
+            <select class="af-input" [id]="filterId + '-sort'" aria-label="Sort records" [ngModel]="query().sort" (ngModelChange)="update({sort: $event})">
+              @for (column of table().columns; track column.label) {
+                @if (column.sort) {
+                  <option [value]="column.sort + ',asc'">{{column.label}} ↑</option>
+                  <option [value]="column.sort + ',desc'">{{column.label}} ↓</option>
+                }
+              }
+            </select>
+          </div>
+        }
+        <div class="record-scroll">
+          <table role="table" class="record-table w-full text-left text-sm">
+            <thead role="rowgroup">
+              <tr role="row">
+                @for (column of table().columns; track column.label; let i = $index) {
+                  @if (visible(i)) {
+                    <th role="columnheader" scope="col" [attr.aria-label]="column.label" [attr.data-compact]="column.compact || null"
+                      [attr.aria-sort]="column.sort ? order(column.sort) : null">
+                      @if (column.sort) {
+                        <button class="record-sort-button hover:text-foreground" type="button" (click)="sort(column.sort)">{{column.label}}</button>
+                        <span class="record-label">{{column.label}}</span>
+                      } @else { {{column.label}} }
+                    </th>
+                  }
+                }
+                @if (columnsHaveDetails()) { <th role="columnheader" class="record-disclosure">Details</th> }
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              @for (row of result.content; track row.id) {
+                <tr role="row" [attr.data-expanded]="expanded().has(row.id)">
+                  @for (column of table().columns; track column.label; let i = $index) {
+                    @if (visible(i)) {
+                      <td role="cell" [attr.data-compact]="column.compact || null" [attr.data-empty]="row.cells[i] == null ? '' : null"
+                        [attr.id]="column.compact === 'detail' ? filterId + row.id + i : null">
+                        @if (i > 0) { <span aria-hidden="true" class="record-label">{{column.label}}</span> }
+                        <div class="min-w-0"><af-content [value]="row.cells[i]"/></div>
+                      </td>
+                    }
+                  }
+                  @if (columnsHaveDetails()) {
+                    <td role="cell" class="record-disclosure">
+                      <button type="button" class="af-button w-full justify-between px-1 text-primary" data-variant="link"
+                        [attr.aria-expanded]="expanded().has(row.id)" [attr.aria-controls]="detailIds(row.id)" (click)="toggleRow(row.id)">{{expanded().has(row.id) ? 'Fewer details' : 'More details'}}</button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    } @else {
+      <div class="p-8 text-center"><h3 class="font-medium">No records found</h3><p class="mt-1 text-sm text-muted-foreground">Records that match your selection will appear here.</p></div>
+    }
+    @if (result.totalPages > 0) {
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
+        <span>Page {{result.page + 1}} of {{result.totalPages}} · {{result.totalElements}} records</span>
+        <div class="flex gap-2">
+          <button type="button" class="af-button" [disabled]="result.first" (click)="update({}, result.page - 1)">Previous</button>
+          <button type="button" class="af-button" [disabled]="result.last" (click)="update({}, result.page + 1)">Next</button>
+        </div>
+      </div>
+    }
+  }
+</div>

@@ -17,6 +17,18 @@ async function signIn(page: Page, username: string, password = demoPassword) {
   await button(page, 'Sign in').click();
 }
 
+async function signInAfterRateLimit(target: Page, username: string) {
+  // All browser tests share the same gateway IP and the API's 60-second auth window.
+  await expect.poll(async () => {
+    const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
+      && response.request().method() === 'POST');
+    await signIn(target, username);
+    const response = await completed;
+    if (response.status() !== 429) expect(response.status()).toBe(200);
+    return response.status();
+  }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
+}
+
 async function submitDialog(page: Page, label = 'Save changes') {
   await dialog(page).getByRole('button', { name: label, exact: true }).click();
   await expect(dialog(page)).toBeHidden();
@@ -293,6 +305,20 @@ test('two tabs share one successful refresh and sign-out returns to sign-in', as
   expect(refreshRequests).toBe(2);
   await secondTab.close();
 
+  const pendingProfile = Promise.withResolvers<void>();
+  await page.route('**/api/v1/auth/me', async route => {
+    await pendingProfile.promise;
+    await route.continue();
+  }, { times: 1 });
+  await page.goto('/dashboard?source=session#inventory');
+  try {
+    await expect(button(page, 'Sign in')).toBeEnabled({ timeout: 10_000 });
+  } finally {
+    pendingProfile.resolve();
+  }
+  await expect(page.getByText('Total assets', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard\?source=session#inventory$/);
+
   await button(page, 'Sign out').click();
   await expect(heading(page, 'Sign in')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('assetflow_refresh_token'))).toBeNull();
@@ -547,6 +573,12 @@ test('equipment, maintenance, licensing and reporting persist through the API', 
     await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toHaveCount(0);
     await dialog(page).getByRole('button', { name: 'Review assignment' }).click();
     await expect(dialog(page).getByRole('region', { name: 'Review assignment' })).toContainText(employee);
+    await page.route(url => url.pathname === '/api/v1/assignments', async route => {
+      if (route.request().method() !== 'POST') { await route.continue(); return; }
+      await route.fulfill({ status: 422, json: { message: 'The asset is temporarily unavailable' } });
+    }, { times: 1 });
+    await dialog(page).getByRole('button', { name: 'Assign equipment', exact: true }).click();
+    await expect(dialog(page).getByRole('alert')).toHaveText('The asset is temporarily unavailable');
     await submitDialog(page, 'Assign equipment');
     await expect(assetRow()).toContainText(employee);
     await assetRow().getByRole('button', { name: 'Transfer', exact: true }).click();
@@ -883,17 +915,6 @@ test('asset audits show warranty and notes changes and equipment links restore t
 
 test('new employee workflows support keyboard use across phone, tablet and desktop', async ({ page, browser }) => {
   test.setTimeout(150_000);
-  async function signInAfterRateLimit(target: Page, username: string) {
-    // All browser tests share the same gateway IP and the API's 60-second auth window.
-    await expect.poll(async () => {
-      const completed = target.waitForResponse(response => response.url().endsWith('/api/v1/auth/login')
-        && response.request().method() === 'POST');
-      await signIn(target, username);
-      const response = await completed;
-      if (response.status() !== 429) expect(response.status()).toBe(200);
-      return response.status();
-    }, { timeout: 65_000, intervals: [1_000, 3_000, 5_000] }).toBe(200);
-  }
   const expectFit = async (target: Page) => expect.poll(() => target.evaluate(() =>
     document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
@@ -986,7 +1007,74 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
     await submitDialog(page, 'Accept report');
     await expect(page.getByRole('link', { name: 'View maintenance ticket', exact: true })).toBeVisible();
     await expectFit(page);
+
+    const software = `Workflow software ${id}`;
+    const license = await apiPost('/licenses', {
+      softwareName: software, softwareVendor: 'Fixture', licenseType: 'SUBSCRIPTION',
+      totalPurchasedSeats: 1, purchaseDate: '2025-01-15',
+    });
+    await phone.goto('/requests');
+    await button(phone, 'Request equipment or software').click();
+    await field(phone, 'Request type').selectOption('SOFTWARE');
+    await field(phone, 'What do you need?').fill(software);
+    await field(phone, 'Reason and requirements').fill('Needed for fixture work.');
+    await submitDialog(phone, 'Submit request');
+    await expect(heading(phone, software)).toBeVisible();
+
+    await page.goto(new URL(phone.url()).pathname);
+    await button(page, 'Approve request').click();
+    await field(page, 'Reason').fill('Approved for fixture work.');
+    await submitDialog(page, 'Approve request');
+    await expect(page.getByText('APPROVED', { exact: true })).toBeVisible();
+    expect((await apiGet(`/licenses/${license.id}`)).allocatedSeats).toBe(0);
+    await button(page, 'Fulfill request').click();
+    await dialog(page).getByLabel('Search available license seat options').fill(software);
+    await chooseMatchingOption(page, 'Available license seat', new RegExp(software));
+    await dialog(page).getByRole('button', { name: 'Review fulfillment', exact: true }).click();
+    await submitDialog(page, 'Allocate seat');
+    await expect(page.getByText('FULFILLED', { exact: true })).toBeVisible();
+    expect((await apiGet(`/licenses/${license.id}`)).allocatedSeats).toBe(1);
   } finally {
     await phone.close();
   }
+});
+
+test('workspace keeps role-specific workflows and global search available', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.goto('/assignments');
+  await signInAfterRateLimit(page, 'it.admin');
+  await expect(button(page, 'Assign equipment')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Offboarding' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Audit log' })).toHaveCount(0);
+  await button(page, 'Search workspace').click();
+  const search = dialog(page).getByRole('textbox', { name: 'Search workspace' });
+  await search.fill('Elena');
+  await search.press('Enter');
+  await dialog(page).getByRole('link', { name: /Elena Papadopoulou/ }).click();
+  await expect(heading(page, 'Elena Papadopoulou')).toBeVisible();
+  await expect(button(page, 'Start offboarding')).toHaveCount(0);
+
+  const profile = page.url();
+  await button(page, 'Sign out').click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  await page.goto(profile);
+  await signInAfterRateLimit(page, 'hr');
+  await expect(button(page, 'Start offboarding')).toBeVisible();
+  await expect(button(page, 'Change status')).toBeVisible();
+  await page.goto('/assignments');
+  await expect(heading(page, 'Assignments')).toBeVisible();
+  await expect(button(page, 'Assign equipment')).toHaveCount(0);
+
+  await button(page, 'Sign out').click();
+  await expect(heading(page, 'Sign in')).toBeVisible();
+  await page.goto('/maintenance');
+  await signInAfterRateLimit(page, 'tech');
+  await expect(button(page, 'Report issue')).toBeVisible();
+  await page.getByRole('link', { name: 'USB-C DisplayPort intermittent flicker', exact: true }).click();
+  await expect(button(page, 'Complete repair')).toBeVisible();
+  await expect(button(page, 'Edit issue')).toHaveCount(0);
+  await page.goto('/offboarding');
+  await expect(heading(page, 'Access restricted')).toBeVisible();
 });

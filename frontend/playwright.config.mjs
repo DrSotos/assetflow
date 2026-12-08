@@ -14,9 +14,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: composeOrigin ? undefined : {
-    command: 'npm run build && node ./node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 15173 --strictPort',
+    command: 'npm run dev -- --host 127.0.0.1 --port 15173',
     url: origin,
-    env: { ASSETFLOW_API_PROXY_TARGET: 'http://127.0.0.1:18080', VITE_API_BASE_URL: '/api/v1' },
+    env: { ASSETFLOW_API_PROXY_TARGET: 'http://127.0.0.1:18080', ASSETFLOW_API_BASE_URL: '/api/v1' },
     timeout: 120_000,
   },
 });
