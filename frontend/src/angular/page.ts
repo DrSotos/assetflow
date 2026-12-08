@@ -3,11 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { extractErrorMessage } from './api-client';
+import { extractErrorMessage } from './api/api-client';
 import { ContentComponent } from './ui-content';
 import { IconComponent } from './icons';
 import { RecordsComponent } from './records';
-import { type PageLoader, type View, Workspace } from './ui-model';
+import type { PageLoader, View } from './ui-model';
+import { Workspace } from './workspace';
 
 @Component({
   selector: 'af-page',

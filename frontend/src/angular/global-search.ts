@@ -1,9 +1,9 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { extractErrorMessage } from './api-client';
+import { extractErrorMessage } from './api/api-client';
 import { ModalComponent } from './modal';
 import { IconComponent } from './icons';
-import { Workspace } from './ui-model';
+import { Workspace } from './workspace';
 
 interface SearchGroup { title: string; path: string; results: { id: string; name: string }[]; error?: string }
 

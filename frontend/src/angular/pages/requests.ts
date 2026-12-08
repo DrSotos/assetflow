@@ -1,8 +1,9 @@
 import type { AssetResponse } from '@/types/api';
 import { formatDate } from '@/lib/utils';
-import type { ItRequest, ItRequestStatus, ResourceKind } from '../domain-api';
-import { action, badge, link, lookupField, optional, options, read, records, type Action, type Column, type Detail,
-  type Editor, type PageLoader, type Workspace } from '../ui-model';
+import type { ItRequest, ItRequestStatus, ResourceKind } from '../api/request-api';
+import { action, badge, link, options, records, type Action, type Column, type Detail, type PageLoader } from '../ui-model';
+import { lookupField, optional, read, type Editor } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
 
 const kindLabels = { PROBLEM: 'Equipment problem', EQUIPMENT: 'Equipment request', SOFTWARE: 'Software request' };
 

@@ -2,8 +2,9 @@ import { signal } from '@angular/core';
 import type { LicenseAssignmentResponse, LicenseStatus, LicenseType, SoftwareLicenseResponse } from '@/types/api';
 import { licenseStatuses, licenseTypes } from '@/lib/domain';
 import { formatCurrency, formatDate } from '@/lib/utils';
-import { action, badge, link, lookupField, numeric, optional, options, read, records,
-  type Column, type Editor, type Field, type PageLoader, type Workspace } from '../ui-model';
+import { action, badge, link, options, records, type Column, type PageLoader } from '../ui-model';
+import { lookupField, numeric, optional, read, type Editor, type Field } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
 
 function licenseEditor(workspace: Workspace, row?: SoftwareLicenseResponse): Editor {
   const fields: Field[] = [

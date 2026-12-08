@@ -147,3 +147,13 @@ export function extractErrorMessage(error: unknown, fallback = 'An unexpected er
   }
   return error instanceof Error ? error.message : fallback;
 }
+
+export function cleanParams<T extends object>(obj: T): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== '' && v !== null && v !== undefined) {
+      result[k] = v;
+    }
+  }
+  return result;
+}

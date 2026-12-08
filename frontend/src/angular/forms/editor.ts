@@ -1,9 +1,11 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormControl, FormRecord, ReactiveFormsModule, Validators } from '@angular/forms';
-import { extractErrorMessage } from './api-client';
+import { extractErrorMessage } from '../api/api-client';
 import { LookupComponent } from './lookup';
-import { ModalComponent } from './modal';
-import { Workspace, type Editor, type EditorError, type Field, type Option, read } from './ui-model';
+import { ModalComponent } from '../modal';
+import { Workspace } from '../workspace';
+import { type Editor, type EditorError, type Field, read } from './editor-model';
+import type { Option } from '../ui-model';
 
 let formId = 0;
 @Component({

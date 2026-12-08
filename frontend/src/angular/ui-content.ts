@@ -1,6 +1,6 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { type Cell, type Content } from './ui-model';
+import type { Cell, Content } from './ui-model';
 
 @Component({
   selector: 'af-content',

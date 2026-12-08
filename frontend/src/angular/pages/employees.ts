@@ -1,10 +1,12 @@
 import { employmentStatuses } from '@/lib/domain';
 import { formatDate } from '@/lib/utils';
 import type { AssignmentResponse, EmployeeResponse, EmploymentStatus, LicenseAssignmentResponse } from '@/types/api';
-import type { EmployeePayload } from '../domain-api';
-import { action, allOptions, badge, link, lookupField, optional, options, read, records,
-  type Action, type Column, type Editor, type Field, type PageLoader, type Section, type Workspace } from '../ui-model';
-import { assignmentColumns } from './assets';
+import type { EmployeePayload } from '../api/employee-api';
+import { action, badge, link, options, records, type Action, type Column, type PageLoader, type Section } from '../ui-model';
+import { allOptions } from '../forms/lookups';
+import { lookupField, optional, read, type Editor, type Field } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
+import { assignmentColumns } from './assignments';
 import { offboardingSections } from './offboarding';
 import { reportProblem, requestResource } from './requests';
 

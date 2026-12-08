@@ -1,6 +1,8 @@
 import { formatDate } from '@/lib/utils';
-import type { OffboardingChecklist } from '../domain-api';
-import { action, badge, link, read, type Action, type Detail, type PageLoader, type Section, type Workspace } from '../ui-model';
+import type { OffboardingChecklist } from '../api/offboarding-api';
+import { action, badge, link, type Action, type Detail, type PageLoader, type Section } from '../ui-model';
+import { read } from '../forms/editor-model';
+import type { Workspace } from '../workspace';
 import { assignmentEditor } from './assignments';
 
 export function offboardingSections(workspace: Workspace, row: OffboardingChecklist, mayStart: boolean, queue = false): Section[] {

@@ -1,7 +1,7 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ApiClient, extractErrorMessage } from './api-client';
+import { ApiClient, extractErrorMessage } from './api/api-client';
 import { IconComponent } from './icons';
 import { Session } from './session';
 import { findDestination } from './routes';

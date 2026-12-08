@@ -91,4 +91,4 @@ Set `ASSETFLOW_E2E_BASE_URL` to exercise a dedicated, seeded Compose stack with 
 - [Architecture, ER diagram and business rules](docs/architecture.md)
 - [REST API guide](docs/api.md)
 - [Docker delivery, release workflow and operations](docs/deployment.md)
-- [Delivery review and follow-up work](docs/review.md)
+- [Verification and test coverage](docs/verification.md)

@@ -1,7 +1,8 @@
 import { Component, OnDestroy, OnInit, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { extractErrorMessage } from './api-client';
-import { type Field, type Option } from './ui-model';
+import { extractErrorMessage } from '../api/api-client';
+import type { Field } from './editor-model';
+import type { Option } from '../ui-model';
 
 @Component({
   selector: 'af-lookup',
