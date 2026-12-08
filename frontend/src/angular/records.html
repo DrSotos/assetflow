@@ -4,8 +4,8 @@
       <div class="record-toolbar flex flex-wrap items-center gap-2">
         @if (table().search; as label) {
           <form class="record-search flex w-full max-w-sm gap-2 sm:w-auto" (submit)="searchNow($event, searchInput.value)">
-            <input #searchInput class="af-input" type="text" [value]="query().search" [placeholder]="label" [attr.aria-label]="label" (input)="search(searchInput.value)">
-            <button class="af-button" type="submit">Search</button>
+            <input #searchInput class="af-input" type="text" [value]="query().search" placeholder="Search" [attr.aria-label]="label">
+            <button class="af-button shrink-0" type="submit" [attr.aria-label]="'Submit ' + label.toLowerCase()"><af-icon name="search" [size]="16"/></button>
           </form>
         }
         @for (field of table().filters || []; track field.name) {
@@ -108,7 +108,7 @@
                   @if (columnsHaveDetails()) {
                     <td role="cell" class="record-disclosure">
                       <button type="button" class="af-button w-full justify-between px-1 text-primary" data-variant="link"
-                        [attr.aria-expanded]="expanded().has(row.id)" (click)="toggleRow(row.id)">{{expanded().has(row.id) ? 'Fewer details' : 'More details'}}</button>
+                        [attr.aria-expanded]="expanded().has(row.id)" [attr.aria-controls]="detailIds(row.id)" (click)="toggleRow(row.id)">{{expanded().has(row.id) ? 'Fewer details' : 'More details'}}</button>
                     </td>
                   }
                 </tr>

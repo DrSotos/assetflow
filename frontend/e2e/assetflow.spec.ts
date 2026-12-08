@@ -1035,7 +1035,9 @@ test('workspace keeps role-specific workflows and global search available', asyn
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Offboarding' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Audit log' })).toHaveCount(0);
   await button(page, 'Search workspace').click();
-  await dialog(page).getByRole('textbox', { name: 'Search workspace' }).fill('Elena');
+  const search = dialog(page).getByRole('textbox', { name: 'Search workspace' });
+  await search.fill('Elena');
+  await search.press('Enter');
   await dialog(page).getByRole('link', { name: /Elena Papadopoulou/ }).click();
   await expect(heading(page, 'Elena Papadopoulou')).toBeVisible();
   await expect(button(page, 'Start offboarding')).toHaveCount(0);

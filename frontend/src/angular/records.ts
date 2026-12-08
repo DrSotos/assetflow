@@ -6,13 +6,14 @@ import { NavigationEnd } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { type Content, type TableQuery, type TableView, Workspace } from './ui-model';
 import { ContentComponent } from './ui-content';
+import { IconComponent } from './icons';
 import { extractErrorMessage } from './api-client';
 import type { PageResponse } from '@/types/api';
 
 let tableId = 0;
 @Component({
   selector: 'af-records',
-  imports: [ContentComponent, FormsModule],
+  imports: [ContentComponent, FormsModule, IconComponent],
   host: { class: 'block min-w-0' },
   templateUrl: './records.html',
 })
@@ -33,7 +34,6 @@ export class RecordsComponent {
   private version = 0;
   private config?: TableView;
   private polling?: ReturnType<typeof setInterval>;
-  private searchTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     effect(() => {
@@ -59,7 +59,6 @@ export class RecordsComponent {
     this.destroy.onDestroy(() => {
       this.version++;
       clearInterval(this.polling);
-      clearTimeout(this.searchTimer);
     });
   }
 
@@ -97,14 +96,8 @@ export class RecordsComponent {
     void this.load(false);
   }
 
-  search(value: string) {
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.update({ search: value.trim() }), 300);
-  }
-
   searchNow(event: Event, value: string) {
     event.preventDefault();
-    clearTimeout(this.searchTimer);
     this.update({ search: value.trim() });
   }
 
@@ -120,6 +113,11 @@ export class RecordsComponent {
   toggleColumn(label: string) {
     this.hidden.update(previous => previous.includes(label) ? previous.filter(item => item !== label) : [...previous, label]);
   }
+  detailIds(rowId: string) {
+    return this.table().columns.flatMap((column, index) =>
+      this.visible(index) && column.compact === 'detail' ? [this.filterId + rowId + index] : []).join(' ');
+  }
+
   toggleRow(id: string) {
     this.expanded.update(previous => {
       const copy = new Set(previous);

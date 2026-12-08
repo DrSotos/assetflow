@@ -47,8 +47,7 @@ export interface Editor {
 export const read = (data: FormData, key: string) => String(data.get(key) ?? '').trim();
 export const optional = (data: FormData, key: string) => read(data, key) || null;
 export const numeric = (data: FormData, key: string) => optional(data, key) === null ? null : Number(read(data, key));
-export const labelOf = (value: string) => value.toLowerCase().replace(/(^|_)([a-z])/g, (_, prefix, letter) =>
-  (prefix ? ' ' : '') + letter.toUpperCase());
+export const labelOf = (value: string) => value.toLowerCase().replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 export const options = (values: readonly string[]): Option[] => values.map(value => ({ value, label: labelOf(value) }));
 
 export function lookupField(name: string, label: string, load: Lookup,

@@ -2,19 +2,20 @@ import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { extractErrorMessage } from './api-client';
 import { ModalComponent } from './modal';
+import { IconComponent } from './icons';
 import { Workspace } from './ui-model';
 
 interface SearchGroup { title: string; path: string; results: { id: string; name: string }[]; error?: string }
 
 @Component({
   selector: 'af-global-search',
-  imports: [ModalComponent, RouterLink],
+  imports: [ModalComponent, RouterLink, IconComponent],
   template: `
     <af-modal title="Search workspace" (closed)="close()" [focusOnTouch]="true">
       <div class="space-y-4">
         <form class="flex gap-2" (submit)="submit($event, field.value)">
-          <input #field class="af-input" aria-label="Search workspace" placeholder="Search workspace" (input)="change(field.value)">
-          <button type="submit" class="af-button">Search</button>
+          <input #field class="af-input" aria-label="Search workspace" placeholder="Search">
+          <button type="submit" class="af-button shrink-0" aria-label="Submit search workspace"><af-icon name="search" [size]="16"/></button>
         </form>
         @if (loading()) { <p role="status" class="text-sm text-muted-foreground">Searching…</p> }
         @for (group of groups(); track group.title) {
@@ -40,21 +41,12 @@ export class GlobalSearchComponent implements OnDestroy {
   private readonly workspace = inject(Workspace);
   readonly groups = signal<SearchGroup[]>([]);
   readonly loading = signal(false);
-  private timer?: ReturnType<typeof setTimeout>;
   private version = 0;
 
   close() { this.workspace.searchOpen.set(false); }
-  ngOnDestroy() { this.version++; clearTimeout(this.timer); }
-  change(value: string) {
-    clearTimeout(this.timer);
-    this.version++;
-    this.groups.set([]);
-    this.loading.set(Boolean(value.trim()));
-    this.timer = setTimeout(() => void this.search(value), 300);
-  }
+  ngOnDestroy() { this.version++; }
   submit(event: Event, value: string) {
     event.preventDefault();
-    clearTimeout(this.timer);
     void this.search(value);
   }
 
@@ -63,6 +55,7 @@ export class GlobalSearchComponent implements OnDestroy {
     const version = ++this.version;
     if (!search) { this.groups.set([]); this.loading.set(false); return; }
     this.loading.set(true);
+    this.groups.set([]);
     const { api, session } = this.workspace;
     const run = async (title: string, path: string, load: () => Promise<SearchGroup['results']>): Promise<SearchGroup> => {
       try { return { title, path, results: await load() }; }

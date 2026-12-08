@@ -1,10 +1,11 @@
 import { JsonPipe } from '@angular/common';
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideRouter, RouterOutlet } from '@angular/router';
+import { NavigationEnd, provideRouter, Router, RouterOutlet } from '@angular/router';
 import { EditorComponent } from './editor';
 import { ModalComponent } from './modal';
+import { filter, take } from 'rxjs';
 import { routes } from './routes';
 import { ContentComponent } from './ui-content';
 import { Workspace } from './ui-model';
@@ -13,6 +14,9 @@ import { Workspace } from './ui-model';
   selector: 'assetflow-root',
   imports: [RouterOutlet, EditorComponent, ModalComponent, ContentComponent, JsonPipe],
   template: `
+    @if (loading()) {
+      <div role="status" class="grid min-h-screen place-items-center text-sm text-muted-foreground">Loading your workspace…</div>
+    }
     <router-outlet />
     @if (workspace.editor(); as editor) { <af-editor [editor]="editor"/> }
     @if (workspace.audit(); as audit) {
@@ -45,6 +49,12 @@ import { Workspace } from './ui-model';
 })
 class AppComponent {
   readonly workspace = inject(Workspace);
+  readonly loading = signal(true);
+
+  constructor() {
+    inject(Router).events.pipe(filter(event => event instanceof NavigationEnd), take(1))
+      .subscribe(() => this.loading.set(false));
+  }
 }
 
 void bootstrapApplication(AppComponent, { providers: [provideHttpClient(withFetch()), provideRouter(routes)] });
