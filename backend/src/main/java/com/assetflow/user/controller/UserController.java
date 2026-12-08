@@ -61,6 +61,14 @@ public class UserController {
         return ResponseEntity.ok(userService.findById(id));
     }
 
+    @GetMapping("/linkable-employees")
+    public PageResponse<UserService.EmployeeOption> listLinkableEmployees(
+            @RequestParam(required = false) String search, @RequestParam(required = false) UUID userId,
+            @PageableDefault(size = 20, sort = {"lastName", "firstName", "id"}) Pageable pageable
+    ) {
+        return userService.findLinkableEmployees(search, userId, pageable);
+    }
+
     @PostMapping
     @Operation(summary = "Create a new user account")
     public ResponseEntity<UserResponse> createUser(

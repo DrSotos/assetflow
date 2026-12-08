@@ -8,6 +8,7 @@ import com.assetflow.employee.dto.EmployeeResponse;
 import com.assetflow.employee.dto.EmployeeStatusUpdateRequest;
 import com.assetflow.employee.entity.EmploymentStatus;
 import com.assetflow.employee.service.EmployeeService;
+import com.assetflow.exception.ForbiddenException;
 import com.assetflow.license.dto.LicenseAssignmentResponse;
 import com.assetflow.security.SecurityContextHelper;
 import com.assetflow.security.UserPrincipal;
@@ -53,9 +54,14 @@ public class EmployeeController {
             @RequestParam(required = false) UUID departmentId,
             @RequestParam(required = false) EmploymentStatus status,
             @RequestParam(defaultValue = "false") boolean assignable,
+            @RequestParam(defaultValue = "false") boolean openOffboarding,
+            @AuthenticationPrincipal UserPrincipal actor,
             @PageableDefault(size = 20, sort = "lastName", direction = Sort.Direction.ASC) Pageable pageable
     ) {
-        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, assignable, pageable));
+        if (openOffboarding && !actor.hasPermission("OFFBOARDING_MANAGE") && !actor.hasPermission("OFFBOARDING_QUEUE")) {
+            throw new ForbiddenException("Offboarding access is required");
+        }
+        return ResponseEntity.ok(employeeService.findAll(search, departmentId, status, assignable, openOffboarding, pageable));
     }
 
     @GetMapping("/{id}")

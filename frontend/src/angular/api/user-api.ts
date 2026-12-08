@@ -5,6 +5,10 @@ export function createUserService(client: ApiClient) {
   return {
     list: (params: { page?: number; size?: number; search?: string; role?: RoleName | '' }) =>
       client.get<PageResponse<UserResponse>>('/users', { params: cleanParams(params) }).then((r) => r.data),
+    linkableEmployees: (search: string, page: number, userId?: string) =>
+      client.get<PageResponse<{ id: string; label: string }>>('/users/linkable-employees', {
+        params: cleanParams({ search, page, userId }),
+      }).then(r => r.data),
     create: (payload: {
       username: string;
       email: string;

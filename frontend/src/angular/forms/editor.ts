@@ -106,7 +106,7 @@ export class EditorComponent implements OnInit {
       this.workspace.closeEditor();
       this.workspace.refresh();
       await editor.done?.();
-      this.workspace.notify('Changes saved');
+      this.workspace.notify(editor.successMessage?.() ?? 'Changes saved');
     } catch (error) {
       this.error.set(extractErrorMessage(error));
     } finally {

@@ -50,16 +50,23 @@ const employeeColumns: Column<EmployeeResponse>[] = [
 ];
 
 export const employeesPage: PageLoader = async workspace => {
-  const departments = workspace.session.has('DEPARTMENT_READ') ? await allOptions(workspace.lookups.department) : null;
+  const { session } = workspace;
+  const departments = session.has('DEPARTMENT_READ') ? await allOptions(workspace.lookups.department) : null;
+  const departureAccess = session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE');
   return {
     title: 'Employees', description: 'Manage the employee directory and review equipment allocations.',
-    actions: workspace.session.has('EMPLOYEE_WRITE') ? [action('Add employee', () => workspace.edit(employeeEditor(workspace)), 'primary')] : [],
+    actions: [
+      ...(session.has('EMPLOYEE_WRITE') ? [action('Add employee', () => workspace.edit(employeeEditor(workspace)), 'primary')] : []),
+      ...(departureAccess ? [{ label: 'Completed / History', to: '/offboarding/history' }] : []),
+    ],
     table: records(employeeColumns, (query, page) => workspace.api.employeeService.list({
       page, search: query.search, status: query['status'] as EmploymentStatus | '', departmentId: query['departmentId'],
+      openOffboarding: departureAccess && query['openOffboarding'] === 'true' || undefined,
     }), {
-      search: 'Search employees', filters: [
+      routeState: true, search: 'Search employees', filters: [
         ...(departments ? [{ name: 'departmentId', label: 'Departments', items: departments }] : []),
         { name: 'status', label: 'Statuses', items: options(employmentStatuses) },
+        ...(departureAccess ? [{ name: 'openOffboarding', label: 'Offboarding', items: [{ value: 'true', label: 'Open departures' }] }] : []),
       ],
     }),
   };
@@ -83,7 +90,9 @@ function profile(self: boolean): PageLoader {
     if (!self && session.has('EMPLOYEE_EDIT')) actions.push(action('Edit employee', () => workspace.edit(employeeEditor(workspace, row))));
     if (!self && session.has('EMPLOYEE_LEAVE') && (!checklist?.departureDate || checklist.cancelledAt || checklist.departureDate > checklist.businessDate)) {
       actions.push(action('Change status', () => workspace.edit({
-        title: 'Change employment status', fields: [{ name: 'status', label: 'Employment status', required: true,
+        title: 'Change employment status',
+        message: session.has('OFFBOARDING_MANAGE') ? 'To end employment, choose Start offboarding on the employee profile.' : undefined,
+        fields: [{ name: 'status', label: 'Employment status', required: true,
           value: row.employmentStatus === 'INACTIVE' ? 'ACTIVE' : row.employmentStatus, items: options(['ACTIVE', 'ON_LEAVE']) }],
         submit: data => employeeService.updateStatus(employeeId, read(data, 'status') as EmploymentStatus, null),
       })));

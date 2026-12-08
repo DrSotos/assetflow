@@ -115,15 +115,20 @@ class EmployeeOperationsIntegrationTest {
         String license = license();
         send(post("/licenses/" + license + "/assign"), it, 200, Map.of("employeeId", employee));
 
-        var future = Map.of("departureDate", TODAY.plusDays(2).toString());
+        var future = Map.of("departureDate", TODAY.plusDays(2).toString(), "departureType", "DISMISSAL",
+                "notes", "Private synthetic HR note");
         read(flow, hr, 200);
         send(post(flow), it, 403, future);
         send(post(flow), technician, 403, future);
         send(post(flow), employeeSession, 403, future);
         send(post("/assignments"), hr, 403, Map.of("assetId", assigned, "employeeId", employee));
         send(post("/licenses/" + license + "/revoke"), hr, 403, Map.of("employeeId", employee));
+        send(post("/licenses/" + license + "/assign"), hr, 403, Map.of("employeeId", employee));
         read("/audit-logs", hr, 403);
+        read("/audit-logs", it, 403);
+        read("/audit-logs", superAdmin, 200);
         read("/users", it, 403);
+        read("/users", hr, 403);
         read("/roles", superAdmin, 200);
         JsonNode profileBefore = read(profile, hr, 200);
         JsonNode edited = send(put(profile), hr, 200, Map.of("employeeCode", profileBefore.path("employeeCode").asText(),
@@ -137,12 +142,22 @@ class EmployeeOperationsIntegrationTest {
         send(patch(profile + "/status"), hr, 422, Map.of("status", "INACTIVE"));
 
         JsonNode schedule = send(post(flow), hr, 200, future);
+        assertThat(schedule.path("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(schedule.path("departureType").asText()).isEqualTo("DISMISSAL");
+        assertThat(read(flow, hr, 200).path("notes").asText()).isEqualTo("Private synthetic HR note");
+        JsonNode operational = read(flow, it, 200);
+        assertThat(operational.has("notes")).isFalse();
+        assertThat(operational.has("departureType")).isFalse();
+        read(flow, technician, 403);
         String cancelPath = flow + "/" + schedule.path("id").asText() + "/cancel";
         assertThat(schedule.path("account").path("enabled").asBoolean()).isTrue();
         assertThat(schedule.path("equipment").get(0).path("id").asText()).isEqualTo(assignment);
         assertThat(schedule.path("licenses").size()).isEqualTo(1);
         send(post(cancelPath), it, 403, null);
         assertThat(send(post(cancelPath), hr, 200, null).hasNonNull("cancelledAt")).isTrue();
+        assertThat(read(flow, hr, 200).path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(read("/offboarding/history?employeeId=" + employee, hr, 200).path("content").get(0)
+                .path("status").asText()).isEqualTo("CANCELLED");
         read("/auth/me", employeeSession, 200);
 
         String scheduled = send(post(flow), hr, 200, future).path("id").asText();
@@ -156,6 +171,9 @@ class EmployeeOperationsIntegrationTest {
         send(post(flow + "/" + scheduled + "/cancel"), hr, 409, null);
         departures.processDueDepartures();
         departures.processDueDepartures();
+        String departedUsername = users.findById(uuid(employeeSession.id())).orElseThrow().getUsername();
+        send(post("/auth/login"), null, 401, Map.of("usernameOrEmail", departedUsername, "password", PASSWORD));
+        assertThat(read(flow, it, 200).path("status").asText()).isEqualTo("IN_PROGRESS");
         send(post("/auth/refresh"), null, 401, Map.of("refreshToken", employeeSession.refresh()));
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id = ?", Boolean.class, uuid(employeeSession.id()))).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ? AND revoked = false",
@@ -182,6 +200,12 @@ class EmployeeOperationsIntegrationTest {
         departures.processDueDepartures();
         assertThat(read(flow, hr, 200).hasNonNull("completedAt")).isTrue();
         assertThat(ids(read("/offboarding", it, 200))).doesNotContain(scheduled);
+        JsonNode history = read("/offboarding/history?employeeId=" + employee, it, 200).path("content");
+        assertThat(ids(history)).containsExactly(scheduled, schedule.path("id").asText());
+        assertThat(history.get(0).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(history.toString()).doesNotContain("DISMISSAL", "Private synthetic HR note");
+        assertThat(read("/audit-logs?entityId=" + employee, superAdmin, 200).toString())
+                .doesNotContain("DISMISSAL", "Private synthetic HR note");
         assertThat(auditCount(employee, "OFFBOARDING_ACCESS_CUTOFF")).isEqualTo(1);
         assertThat(auditCount(employee, "OFFBOARDING_COMPLETED")).isEqualTo(1);
         assertThat(auditCount(employee, "OFFBOARDING_CANCELLED")).isEqualTo(1);
@@ -197,8 +221,87 @@ class EmployeeOperationsIntegrationTest {
             assertThat(departure.hasNonNull("account")).isFalse();
             assertThat(departure.hasNonNull("cutoffAt")).isTrue();
             assertThat(departure.hasNonNull("completedAt")).isTrue();
+            assertThat(departure.path("status").asText()).isEqualTo("COMPLETED");
+            assertThat(ids(read("/offboarding", it, 200))).doesNotContain(departure.path("id").asText());
+            JsonNode history = read("/offboarding/history?employeeId=" + employee, superAdmin, 200).path("content");
+            assertThat(history.get(0).path("status").asText()).isEqualTo("COMPLETED");
+            assertThat(history.get(0).has("departureType")).isFalse();
             assertThat(read("/employees/" + employee, it, 200).path("terminatedAt").asText()).isEqualTo(date.toString());
         }
+    }
+
+    @Test
+    void futureDepartureWithoutObligationsAppearsInBothActiveAndOpenLists() throws Exception {
+        String employee = employee();
+        String path = "/employees/" + employee + "/offboarding";
+        Session hr = session(RoleName.HR_MANAGER, null);
+        Session tech = session(RoleName.IT_TECHNICIAN, null);
+        send(post(path), hr, 422, Map.of("departureDate", "2024-01-01", "departureType", "OTHER"));
+        assertThat(read(path, hr, 200).has("id")).isFalse();
+        JsonNode saved = send(post(path), hr, 200, Map.of("departureDate", TODAY.plusDays(2).toString(),
+                "departureType", "END_OF_CONTRACT", "notes", "Synthetic private details"));
+        assertThat(saved.path("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(saved.path("equipment").isEmpty()).isTrue();
+        assertThat(saved.path("licenses").isEmpty()).isTrue();
+        assertThat(ids(read("/offboarding", it, 200))).contains(saved.path("id").asText());
+        assertThat(read(path, hr, 200).path("status").asText()).isEqualTo("SCHEDULED");
+        JsonNode metrics = read("/dashboard/overview", hr, 200);
+        for (String[] count : new String[][]{
+                {"totalEmployees", "/employees"}, {"activeEmployees", "/employees?status=ACTIVE"},
+                {"openOffboardings", "/employees?openOffboarding=true"}}) {
+            JsonNode list = read(count[1], hr, 200);
+            assertThat(metrics.path(count[0]).asLong()).isEqualTo(list.path("totalElements").asLong());
+        }
+        assertThat(ids(read("/employees?status=ACTIVE&openOffboarding=true", hr, 200).path("content")))
+                .contains(employee);
+        assertThat(read("/dashboard/overview", tech, 200).has("openOffboardings")).isFalse();
+        read("/employees?openOffboarding=true", tech, 403);
+        read("/offboarding/history", tech, 403);
+        departures.processDueDepartures();
+        assertThat(read(path, hr, 200).path("status").asText()).isEqualTo("SCHEDULED");
+    }
+
+    @Test
+    void sameDayDepartureKeepsEquipmentOpenUntilTransferred() throws Exception {
+        String employee = employee();
+        String recipient = employee();
+        String assignment = assign(employee, asset(), null);
+        String path = "/employees/" + employee + "/offboarding";
+        JsonNode saved = send(post(path), superAdmin, 200, Map.of("departureDate", TODAY.toString(),
+                "departureType", "RESIGNATION"));
+        assertThat(saved.path("status").asText()).isEqualTo("IN_PROGRESS");
+        assertThat(ids(read("/offboarding", it, 200))).contains(saved.path("id").asText());
+        assertThat(read(path, it, 200).path("equipment").size()).isEqualTo(1);
+        send(post("/assignments/" + assignment + "/transfer"), it, 200, Map.of("targetEmployeeId", recipient));
+        assertThat(read(path, it, 200).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(ids(read("/offboarding", it, 200))).doesNotContain(saved.path("id").asText());
+        assertThat(ids(read("/offboarding/history?employeeId=" + employee, it, 200).path("content")))
+                .containsExactly(saved.path("id").asText());
+    }
+
+    @Test
+    void linkedEmployeePickerExcludesOtherAccountsAndDuplicateLinksStillConflict() throws Exception {
+        String linked = employee();
+        String available = employee();
+        Session existing = session(RoleName.EMPLOYEE, linked);
+        assertThat(ids(read("/users/linkable-employees?size=200", superAdmin, 200).path("content")))
+                .contains(available).doesNotContain(linked);
+        assertThat(ids(read("/users/linkable-employees?size=200&userId=" + existing.id(), superAdmin, 200).path("content")))
+                .contains(linked, available);
+        read("/users/linkable-employees", it, 403);
+
+        String username = code().toLowerCase(Locale.ROOT);
+        var create = new HashMap<String, Object>(Map.of("username", username, "email", username + "@example.test",
+                "password", PASSWORD, "employeeId", linked, "roles", List.of("EMPLOYEE"), "enabled", true));
+        assertThat(send(post("/users"), superAdmin, 409, create).path("message").asText()).contains("already linked");
+        create.put("employeeId", available);
+        assertThat(send(post("/users"), superAdmin, 201, create).path("employeeId").asText()).isEqualTo(available);
+        String userPath = "/users/" + existing.id();
+        var update = new HashMap<String, Object>(Map.of("email", read(userPath, superAdmin, 200).path("email").asText(),
+                "roles", List.of("EMPLOYEE"), "enabled", true, "locked", false, "employeeId", linked));
+        assertThat(send(put(userPath), superAdmin, 200, update).path("employeeId").asText()).isEqualTo(linked);
+        update.put("employeeId", available);
+        assertThat(send(put(userPath), superAdmin, 409, update).path("message").asText()).contains("already linked");
     }
 
     @Test

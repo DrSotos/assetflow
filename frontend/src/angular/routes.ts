@@ -17,10 +17,10 @@ import { reportsPage } from './pages/reports';
 import { auditPage } from './pages/audit-log';
 import { notificationsPage } from './pages/notifications';
 import { requestsPage, requestPage } from './pages/requests';
-import { offboardingPage } from './pages/offboarding';
+import { offboardingHistoryPage, offboardingPage } from './pages/offboarding';
 import { settingsPage } from './pages/settings';
 
-interface PageAccess { permission?: string; own?: 'profile' | 'asset' }
+interface PageAccess { permission?: string; anyPermission?: string[]; own?: 'profile' | 'asset' }
 interface WorkspaceRoute extends PageAccess { path: string; load: PageLoader; poll?: number; reloadOnQuery?: boolean }
 
 const workspaceRoutes: WorkspaceRoute[] = [
@@ -45,11 +45,14 @@ const workspaceRoutes: WorkspaceRoute[] = [
   { path: 'requests', permission: 'REQUEST_READ', load: requestsPage },
   { path: 'requests/:id', permission: 'REQUEST_READ', load: requestPage, poll: 30_000 },
   { path: 'offboarding', permission: 'OFFBOARDING_QUEUE', load: offboardingPage, poll: 30_000 },
+  { path: 'offboarding/history', anyPermission: ['OFFBOARDING_MANAGE', 'OFFBOARDING_QUEUE'], load: offboardingHistoryPage,
+    reloadOnQuery: true, poll: 30_000 },
 ];
 
 export function allowed(access: PageAccess, session: Session, id?: string): boolean {
   if (access.permission && session.has(access.permission)) return true;
-  if (!access.permission && !access.own) return true;
+  if (access.anyPermission?.some(permission => session.has(permission))) return true;
+  if (!access.permission && !access.anyPermission && !access.own) return true;
   return session.role('EMPLOYEE') && (access.own === 'asset' || (access.own === 'profile' && (!id || id === session.user()?.employeeId)));
 }
 

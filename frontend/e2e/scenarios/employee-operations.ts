@@ -70,6 +70,7 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
     await expect(field(page, 'Departure date')).toBeFocused();
     const tomorrow = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
     await field(page, 'Departure date').fill(tomorrow);
+    await field(page, 'Departure type').selectOption('END_OF_CONTRACT');
     await button(page, 'Review offboarding').click();
     await expect(dialog(page).getByRole('region', { name: 'Review offboarding' })).toBeVisible();
     await expectFit(page);
@@ -123,6 +124,20 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
     await submitDialog(page, 'Allocate seat');
     await expect(page.getByText('FULFILLED', { exact: true })).toBeVisible();
     expect((await apiGet(`/licenses/${license.id}`)).allocatedSeats).toBe(1);
+
+    await page.goto(profileUrl);
+    const { businessDate } = await apiGet(`/employees/${employee.id}/offboarding`);
+    await button(page, 'Start offboarding').click();
+    await field(page, 'Departure date').fill(businessDate);
+    await field(page, 'Departure type').selectOption('RESIGNATION');
+    await button(page, 'Review offboarding').click();
+    await submitDialog(page, 'Schedule offboarding');
+    await expect(page.getByText('IN PROGRESS', { exact: true })).toBeVisible();
+    await page.goto('/offboarding');
+    await expect(heading(page, employee.fullName)).toBeVisible();
+    await page.reload();
+    await expect(heading(page, employee.fullName)).toBeVisible();
+    await expect(page.getByRole('link', { name: software, exact: true })).toBeVisible();
   } finally {
     await phone.close();
   }

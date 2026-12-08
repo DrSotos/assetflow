@@ -22,6 +22,9 @@ public class Offboarding {
     private Employee employee;
 
     private LocalDate departureDate;
+    @Enumerated(EnumType.STRING)
+    private DepartureType departureType;
+    private String departureNotes;
     private Instant createdAt;
     private Instant cutoffAt;
     private Instant cancelledAt;

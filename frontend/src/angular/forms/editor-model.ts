@@ -29,6 +29,7 @@ export interface Editor {
   fields: Field[];
   submit: (data: FormData) => Promise<unknown>;
   done?: () => void | Promise<unknown>;
+  successMessage?: () => string;
   label?: string;
   message?: string;
   destructive?: boolean;

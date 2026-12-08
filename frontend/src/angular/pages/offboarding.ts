@@ -1,9 +1,40 @@
 import { formatDate } from '@/lib/utils';
-import type { OffboardingChecklist } from '../api/offboarding-api';
-import { action, badge, link, type Action, type Detail, type PageLoader, type Section } from '../ui-model';
-import { read } from '../forms/editor-model';
+import type { DepartureType, OffboardingChecklist, OffboardingHistoryEntry } from '../api/offboarding-api';
+import { action, badge, labelOf, link, records, type Action, type Column, type Detail, type PageLoader, type Section } from '../ui-model';
+import { optional, read, type Editor } from '../forms/editor-model';
 import type { Workspace } from '../workspace';
 import { assignmentEditor } from './assignments';
+
+const departureTypes = [
+  { value: 'RESIGNATION', label: 'Resignation' }, { value: 'DISMISSAL', label: 'Dismissal' },
+  { value: 'END_OF_CONTRACT', label: 'End of contract' }, { value: 'OTHER', label: 'Other' },
+];
+
+const historyAction: Action = { label: 'Completed / History', to: '/offboarding/history' };
+const departureLabel = (type?: DepartureType) => type ? labelOf(type) : 'Not recorded';
+const seesHrDetails = (workspace: Workspace) => workspace.session.role('HR_MANAGER') || workspace.session.role('SUPER_ADMIN');
+
+function departureEditor(workspace: Workspace, employeeId: string): Editor {
+  let outcome: OffboardingChecklist;
+  return {
+    title: 'Start offboarding', label: 'Schedule offboarding', review: true, reviewTitle: 'Review offboarding',
+    fields: [
+      { name: 'departureDate', label: 'Departure date', type: 'date', required: true },
+      { name: 'departureType', label: 'Departure type', items: departureTypes, required: true },
+      { name: 'notes', label: 'Departure notes', type: 'textarea', maxLength: 2000, help: 'Visible to HR managers and super admins.' },
+    ],
+    message: 'A departure date of today or earlier applies the access cutoff immediately.',
+    submit: async data => {
+      outcome = await workspace.api.offboardingService.start(employeeId, read(data, 'departureDate'),
+        read(data, 'departureType') as DepartureType, optional(data, 'notes'));
+    },
+    successMessage: () => {
+      if (outcome.status === 'COMPLETED') return 'Offboarding completed. There were no outstanding items. Find this departure in Completed / History.';
+      if (outcome.status === 'IN_PROGRESS') return 'Access cutoff applied. Outstanding items remain open for IT. See the employee profile for progress.';
+      return 'Offboarding scheduled. See the departure date on the employee profile. The record is open for IT.';
+    },
+  };
+}
 
 export function offboardingSections(workspace: Workspace, row: OffboardingChecklist, mayStart: boolean, queue = false): Section[] {
   const manages = !queue && workspace.session.has('OFFBOARDING_MANAGE');
@@ -11,26 +42,27 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
   const canCancel = manages && row.id && !row.cancelledAt && !row.cutoffAt && (row.departureDate ?? '') > row.businessDate;
   if (!row.id && !canStart) return [];
 
-  const status = row.cancelledAt ? 'CANCELLED' : row.completedAt ? 'COMPLETED' : row.cutoffAt ? 'ACCESS_CUTOFF' : 'SCHEDULED';
   const details: Detail[] = [];
   if (manages) details.push(
     ['Linked account', row.account ? `${row.account.username} (${row.account.enabled ? 'enabled' : 'disabled'})` : 'No linked account'],
     ['Account action', 'AssetFlow disables access on the departure date'],
   );
-  if (row.id) details.push(['Departure date', formatDate(row.departureDate)], ['Offboarding status', badge(status)]);
+  if (row.id && row.status) {
+    details.push(['Departure date', formatDate(row.departureDate)], ['Offboarding status', badge(row.status)]);
+    if (!queue && seesHrDetails(workspace)) {
+      details.push(['Departure type', departureLabel(row.departureType)], ['Departure notes', row.notes ?? 'Not recorded']);
+    }
+  }
 
   const actions: Action[] = [];
   if (queue) actions.push({ label: 'View employee profile', to: '/employees/' + row.employeeId });
-  if (canStart) actions.push(action('Start offboarding', () => workspace.edit({
-    title: 'Start offboarding', label: 'Schedule offboarding', review: true, reviewTitle: 'Review offboarding',
-    fields: [{ name: 'departureDate', label: 'Departure date', type: 'date', required: true }],
-    message: 'A departure date of today or earlier applies the access cutoff immediately.',
-    submit: data => workspace.api.offboardingService.start(row.employeeId, read(data, 'departureDate')),
-  }), 'primary'));
+  if (!queue) actions.push({ ...historyAction, to: '/offboarding/history?employeeId=' + row.employeeId });
+  if (canStart) actions.push(action('Start offboarding', () => workspace.edit(departureEditor(workspace, row.employeeId)), 'primary'));
   if (canCancel) actions.push(action('Cancel offboarding', () => workspace.edit({
     title: 'Cancel offboarding', fields: [], destructive: true, label: 'Cancel offboarding',
     message: 'Cancel the scheduled departure and access cutoff?',
     submit: () => workspace.api.offboardingService.cancel(row.employeeId, row.id!),
+    successMessage: () => 'Offboarding canceled. Find this departure in Completed / History.',
   })));
 
   return [
@@ -65,8 +97,34 @@ export const offboardingPage: PageLoader = async workspace => {
   const rows = await workspace.api.offboardingService.queue();
   return {
     title: 'Offboarding queue', description: 'Review equipment returns, transfers and license revocations.',
+    actions: [historyAction],
     sections: rows.flatMap(row => offboardingSections(workspace, row, false, true)),
     empty: rows.length ? undefined : 'No open offboarding',
-    emptyDescription: 'Scheduled departures and open obligations will appear here.',
+    emptyDescription: 'Scheduled departures and open obligations appear here. HR and super admins start offboarding from the employee profile.',
+  };
+};
+
+export const offboardingHistoryPage: PageLoader = (workspace, _, params) => {
+  const employeeId = params.get('employeeId') ?? undefined;
+  const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  const columns: Column<OffboardingHistoryEntry>[] = [
+    { label: 'Employee', show: item => link(item.employeeName, '/employees/' + item.employeeId) },
+    { label: 'Departure date', show: item => formatDate(item.departureDate) },
+    { label: 'Status', show: item => badge(item.status) },
+    { label: 'Closed', compact: 'detail', show: item => formatDate(item.closedAt) },
+  ];
+  if (seesHrDetails(workspace)) columns.push(
+    { label: 'Departure type', compact: 'detail', show: item => departureLabel(item.departureType) },
+    { label: 'Departure notes', compact: 'detail', show: item => item.notes ?? 'Not recorded' },
+  );
+  return {
+    title: 'Completed / History',
+    description: 'Review completed and canceled departures.',
+    actions: [
+      ...(workspace.session.has('OFFBOARDING_QUEUE') ? [{ label: 'Open offboarding queue', to: '/offboarding' }] : []),
+      ...(employeeId ? [{ label: 'All departure history', to: '/offboarding/history' }] : []),
+    ],
+    table: records(columns, (_, page) => workspace.api.offboardingService.history(page,
+      employeeId && uuid.test(employeeId) ? employeeId : undefined)),
   };
 };

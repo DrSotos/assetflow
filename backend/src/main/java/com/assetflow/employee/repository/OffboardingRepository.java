@@ -1,6 +1,8 @@
 package com.assetflow.employee.repository;
 
 import com.assetflow.employee.entity.Offboarding;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -28,4 +30,16 @@ public interface OffboardingRepository extends JpaRepository<Offboarding, UUID> 
             ORDER BY o.departureDate, o.createdAt
             """)
     List<Offboarding> findOpen();
+
+    @Query(value = """
+            SELECT o FROM Offboarding o JOIN FETCH o.employee
+            WHERE (o.cancelledAt IS NOT NULL OR o.completedAt IS NOT NULL)
+              AND o.employee.id = COALESCE(:employeeId, o.employee.id)
+            ORDER BY o.createdAt DESC, o.id DESC
+            """, countQuery = """
+            SELECT COUNT(o) FROM Offboarding o
+            WHERE (o.cancelledAt IS NOT NULL OR o.completedAt IS NOT NULL)
+              AND o.employee.id = COALESCE(:employeeId, o.employee.id)
+            """)
+    Page<Offboarding> findHistory(UUID employeeId, Pageable pageable);
 }

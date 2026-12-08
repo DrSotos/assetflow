@@ -40,7 +40,17 @@ export const dashboardPage: PageLoader = async workspace => {
         ? link(String(data.overdueAssignments), '/assignments?view=overdue', undefined, `View ${data.overdueAssignments} overdue returns`)
         : data.overdueAssignments, icon: 'history' },
       { label: 'Retired assets', value: data.retiredAssets, icon: 'boxes' },
-      { label: 'Employees', value: data.totalEmployees, icon: 'users' },
+      ...(session.has('EMPLOYEE_READ') && data.totalEmployees != null ? [
+        { label: 'Total employees', value: link(String(data.totalEmployees), '/employees', undefined, `View ${data.totalEmployees} total employees`), icon: 'users' },
+      ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.activeEmployees != null ? [
+        { label: 'Active employees', value: link(String(data.activeEmployees), '/employees?status=ACTIVE', undefined,
+          `View ${data.activeEmployees} active employees`), icon: 'users' },
+      ] : []),
+      ...(data.openOffboardings != null && (session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE')) ? [
+        { label: 'Offboarding in progress', value: link(String(data.openOffboardings), '/employees?openOffboarding=true', undefined,
+          `View ${data.openOffboardings} open departures`), detail: 'Includes scheduled departures', icon: 'clipboard' },
+      ] : []),
       { label: 'Active licenses', value: data.activeSoftwareLicenses, icon: 'key', detail: `${data.licensesNearingExpiration} expiring soon` },
       { label: 'Warranties expiring soon', value: data.warrantiesNearingExpiration, icon: 'history' },
     ],
