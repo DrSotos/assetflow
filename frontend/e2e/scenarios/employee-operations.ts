@@ -82,7 +82,11 @@ test('new employee workflows support keyboard use across phone, tablet and deskt
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/dashboard');
-    await page.getByRole('link', { name: /view \d+ overdue returns/i }).click();
+    const { overdueAssignments } = await apiGet('/dashboard/overview');
+    expect(overdueAssignments).toBeGreaterThan(0);
+    await page.getByRole('link', {
+      name: `View ${overdueAssignments} overdue return${overdueAssignments === 1 ? '' : 's'}`, exact: true,
+    }).click();
     await expect(page.getByLabel('Assignment view')).toHaveValue('overdue');
     const dueRow = page.getByRole('row').filter({ hasText: assetTag });
     await dueRow.getByRole('button', { name: 'Extend due date', exact: true }).click();
