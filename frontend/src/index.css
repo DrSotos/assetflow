@@ -14,15 +14,19 @@
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
     --muted: 210 40% 95%;
-    --muted-foreground: 215 16% 47%;
+    --muted-foreground: 215 19% 40%;
     --accent: 210 40% 94%;
     --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 45%;
     --destructive-foreground: 210 40% 98%;
     --border: 214 32% 91%;
     --input: 214 32% 88%;
     --ring: 221 83% 53%;
-    --radius: 0.5rem;
+    --radius: 0.75rem;
+    --panel-shadow: 0 2px 6px hsl(222 47% 11% / .05);
+    --control-radius: .5rem;
+    --control-gap: .5rem;
+    --label-size: .875rem;
   }
 
   .dark {
@@ -31,7 +35,7 @@
     --foreground: 210 40% 96%;
     --card: 222 47% 10%;
     --card-foreground: 210 40% 96%;
-    --primary: 217 91% 60%;
+    --primary: 214 95% 70%;
     --primary-foreground: 222 47% 11%;
     --secondary: 217 33% 16%;
     --secondary-foreground: 210 40% 96%;
@@ -39,11 +43,11 @@
     --muted-foreground: 215 20% 65%;
     --accent: 217 33% 17%;
     --accent-foreground: 210 40% 96%;
-    --destructive: 0 72% 51%;
+    --destructive: 0 86% 72%;
     --destructive-foreground: 210 40% 98%;
     --border: 217 33% 19%;
     --input: 217 33% 21%;
-    --ring: 217 91% 60%;
+    --ring: 214 95% 70%;
   }
 }
 
@@ -228,7 +232,7 @@
     @apply border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-400;
   }
   .af-badge:is([data-status="ON_LEAVE"], [data-status="IN_REPAIR"], [data-status="IN_PROGRESS"], [data-status="PENDING"], [data-status="ACCESS_CUTOFF"], [data-status="FAIR"], [data-status="SUSPENDED"], [data-status="MEDIUM"]) {
-    @apply border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400;
+    @apply border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-400;
   }
   .af-badge:is([data-status="EXPIRED"], [data-status="REJECTED"], [data-status="LOST"], [data-status="DAMAGED"], [data-status="REVOKED"], [data-status="CRITICAL"]) {
     @apply border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400;
@@ -254,4 +258,46 @@
       width: auto;
     }
   }
+}
+
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.rounded-lg.bg-card, .af-dialog {
+  border-radius: var(--radius);
+  box-shadow: var(--panel-shadow);
+}
+
+.af-input, .af-button {
+  border-radius: var(--control-radius);
+  gap: var(--control-gap);
+  font-size: var(--label-size);
+  overflow-wrap: anywhere;
+}
+
+.af-input { background: hsl(var(--card)); }
+.af-input[aria-invalid=true] { border-color: hsl(var(--destructive)); }
+.af-button[data-variant=primary] { font-weight: 600; box-shadow: var(--panel-shadow); }
+.dark .af-button[data-variant=danger] { color: hsl(var(--background)); }
+.af-badge { overflow-wrap: anywhere; white-space: normal; }
+.record-table thead { background: hsl(var(--muted)); }
+.record-table tbody tr:is(:hover, :focus-within) { background: hsl(var(--primary) / .05); }
+af-shell nav a[aria-current=page] { box-shadow: inset 3px 0 hsl(var(--primary)); }
+af-login main { background-image: radial-gradient(ellipse at top, hsl(var(--primary) / .09), transparent 65%); }
+af-page header p, af-page li, af-page dd { overflow-wrap: anywhere; }
+@media (max-width: 639px) {
+  .af-input { font-size: 1rem; }
+}
+
+.workforce-headline, .workforce-part {
+  background: linear-gradient(hsl(var(--primary) / .06), hsl(var(--primary) / .02)), hsl(var(--card));
+  border-color: hsl(var(--primary) / .25);
+}
+.workforce-headline { grid-column: span 2; border-inline-start: 4px solid hsl(var(--primary)); }
+.workforce-headline dt { color: hsl(var(--foreground)); font-weight: 600; }
+.workforce-headline dd a { font-size: 2.25rem; font-weight: 700; }
+@media (min-width: 768px) and (max-width: 1279px) {
+  .workforce-headline { grid-column: span 1; }
 }

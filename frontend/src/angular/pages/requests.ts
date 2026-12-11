@@ -5,6 +5,14 @@ import { action, badge, link, options, records, type Action, type Column, type D
 import { lookupField, optional, read, type Editor } from '../forms/editor-model';
 import type { Workspace } from '../workspace';
 
+const nextAction: Record<ItRequestStatus, string> = {
+  PENDING: 'IT reviews the submission and records a decision.',
+  ACCEPTED: 'IT tracks the reported problem in maintenance. See repair progress below.',
+  APPROVED: 'Delivery is pending with IT.',
+  REJECTED: 'IT declined this submission. Review the decision reason. No delivery or repair is pending.',
+  FULFILLED: 'IT completed delivery. No further action is required.',
+};
+
 const kindLabels = { PROBLEM: 'Equipment problem', EQUIPMENT: 'Equipment request', SOFTWARE: 'Software request' };
 
 export const reportProblem = (workspace: Workspace, assets: AssetResponse[]) => action('Report a problem', () => {
@@ -61,7 +69,7 @@ export const requestsPage: PageLoader = workspace => {
     actions: workspace.session.has('REQUEST_SUBMIT') ? [requestResource(workspace)] : [],
     table: records(columns, (query, page) => workspace.api.requestService.list(page, query['status'] as ItRequestStatus | ''), {
       filters: [{ name: 'status', label: 'Request status', items: options(['PENDING', 'ACCEPTED', 'APPROVED', 'REJECTED', 'FULFILLED']) }],
-      poll: 30_000,
+      routeState: true, poll: 30_000,
     }),
   };
 };
@@ -87,7 +95,7 @@ export const requestPage: PageLoader = async (workspace, id) => {
   const actions: Action[] = [];
   if (triage && row.status === 'PENDING') {
     if (!problem) actions.push({ label: 'Check availability', to: equipment ? '/assets?status=AVAILABLE' : '/licenses?available=true' });
-    actions.push(action(rejectLabel, () => workspace.edit(decision(false))), action(acceptLabel, () => workspace.edit(decision(true)), 'primary'));
+    actions.push(action(rejectLabel, () => workspace.edit(decision(false)), 'danger'), action(acceptLabel, () => workspace.edit(decision(true)), 'primary'));
   }
   if (mayFulfill) actions.push(action('Fulfill request', () => workspace.edit({
     title: 'Fulfill request', label: equipment ? 'Assign equipment' : 'Allocate seat', review: true, reviewTitle: 'Review fulfillment',
@@ -102,7 +110,11 @@ export const requestPage: PageLoader = async (workspace, id) => {
     }),
   }), 'primary'));
   const details: Detail[] = [
-    ['Status', badge(row.status)], ['Submitted', formatDate(row.createdAt)], ['Employee', row.employeeName],
+    ['Status', badge(row.status)],
+    ['Next action', row.status === 'APPROVED'
+      ? nextAction.APPROVED + (equipment ? ' IT must assign equipment.' : ' IT must allocate a software seat.')
+      : nextAction[row.status]],
+    ['Submitted', formatDate(row.createdAt)], ['Employee', row.employeeName],
     ['Equipment', row.assetId && triage ? link(row.assetTag, '/assets/' + row.assetId) : row.assetTag],
     ['Description', row.description], ['Decision reason', row.decisionReason],
   ];

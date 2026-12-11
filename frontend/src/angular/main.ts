@@ -1,3 +1,6 @@
+import { providePrimeNG } from 'primeng/config';
+import { definePreset } from '@primeuix/themes';
+import Aura from '@primeuix/themes/aura';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
@@ -36,4 +39,14 @@ class AppComponent {
   }
 }
 
-void bootstrapApplication(AppComponent, { providers: [provideHttpClient(withFetch()), provideRouter(routes)] });
+const assetFlow = definePreset(Aura, {
+  semantic: {
+    primary: { 400: '{blue.400}', 500: '{blue.500}', 600: '{blue.600}', 700: '{blue.700}' },
+    focusRing: { width: '2px', style: 'solid', color: 'hsl(var(--ring))', offset: '2px' },
+  },
+});
+
+void bootstrapApplication(AppComponent, { providers: [
+  provideHttpClient(withFetch()), provideRouter(routes),
+  providePrimeNG({ theme: { preset: assetFlow, options: { darkModeSelector: '.dark', cssLayer: true } } }),
+] });

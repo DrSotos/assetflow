@@ -46,7 +46,7 @@ test('workforce dashboard follows an employee returning from leave in another ta
       ['INACTIVE', 'inactive employees', updated.inactiveEmployees],
     ]) {
       await page.goto('/dashboard');
-      await page.getByRole('link', { name: `View ${total} ${name}`, exact: true }).click();
+      await page.getByRole('link', { name: `View ${total} ${total === 1 ? String(name).replace('employees', 'employee') : name}`, exact: true }).click();
       await expect(page.getByLabel('Workforce view')).toHaveValue(view);
       await expect(page.getByText(total ? new RegExp(` · ${total} records$`) : 'No records found')).toBeVisible();
       await page.reload();
@@ -79,6 +79,30 @@ test('workforce dashboard follows an employee returning from leave in another ta
     const release = page.getByText(assetTag + ' · Planning fixture laptop', { exact: true });
     await expect(release).toBeVisible();
 
+    const applied = page.getByText('Applied forecast', { exact: false });
+    const initial = await applied.innerText();
+    await through.fill(day(-1));
+    await expect(through).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toContainText('on or after');
+    await button(page, 'Apply dates').click();
+    await expect(release).toBeVisible();
+    await expect(applied).toHaveText(initial);
+    await through.fill(day(10));
+    await expect(page.locator('#range-error')).toHaveCount(0);
+    await expect(applied).toHaveText(initial);
+    await button(page, 'Switch to dark mode').click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    const plan = await page.request.get('/api/v1/resource-planning', { headers });
+    const stock = (await plan.json()).resources.sharedAvailability;
+    await page.getByRole('link', { name: `View available equipment (${stock.equipment})` }).click();
+    await expect(page).toHaveURL('/assets?status=AVAILABLE');
+    await expect(page.getByText(stock.equipment ? new RegExp(` · ${stock.equipment} records$`) : 'No records found')).toBeVisible();
+    await page.goBack();
+    await page.getByRole('link', { name: 'View licenses with available seats' }).click();
+    await expect(page).toHaveURL('/licenses?available=true');
+    await expect(page.getByLabel('Seat availability')).toHaveValue('true');
+    await page.goBack();
+    await button(page, 'Switch to light mode').click();
     for (const width of [360, 820, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => page.evaluate(() =>

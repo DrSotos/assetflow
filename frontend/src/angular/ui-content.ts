@@ -1,10 +1,11 @@
+import { Tag } from 'primeng/tag';
 import { Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Cell, Content } from './ui-model';
 
 @Component({
   selector: 'af-content',
-  imports: [RouterLink],
+  imports: [RouterLink, Tag],
   host: { class: 'contents' },
   template: `
     @if (cell().to; as path) {
@@ -17,7 +18,7 @@ import type { Cell, Content } from './ui-model';
     }
     @if (cell().secondary; as note) { <div class="text-xs text-muted-foreground">{{note}}</div> }
     @if (cell().status; as status) {
-      <span class="af-badge" [attr.data-status]="status">{{status.replaceAll('_', ' ')}}</span>
+      <p-tag class="af-badge" [rounded]="true" [attr.data-status]="status" [value]="status.replaceAll('_', ' ')"/>
     }
     @if (actions().length) {
       <span class="inline-flex flex-wrap gap-2">

@@ -48,7 +48,7 @@ const workspaceRoutes: WorkspaceRoute[] = [
   { path: 'notifications', load: notificationsPage },
   { path: 'requests', permission: 'REQUEST_READ', load: requestsPage },
   { path: 'requests/:id', permission: 'REQUEST_READ', load: requestPage, poll: 30_000 },
-  { path: 'offboarding', permission: 'OFFBOARDING_QUEUE', load: offboardingPage, poll: 30_000 },
+  { path: 'offboarding', permission: 'OFFBOARDING_QUEUE', load: offboardingPage, reloadOnQuery: true, poll: 30_000 },
   { path: 'offboarding/history', anyPermission: ['OFFBOARDING_MANAGE', 'OFFBOARDING_QUEUE'], load: offboardingHistoryPage,
     reloadOnQuery: true, poll: 30_000 },
 ];

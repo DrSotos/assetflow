@@ -36,7 +36,7 @@ function departureEditor(workspace: Workspace, employeeId: string): Editor {
   };
 }
 
-export function offboardingSections(workspace: Workspace, row: OffboardingChecklist, mayStart: boolean, queue = false): Section[] {
+export function offboardingSections(workspace: Workspace, row: OffboardingChecklist, mayStart: boolean, queue = false, employeeCode = ''): Section[] {
   const manages = !queue && workspace.session.has('OFFBOARDING_MANAGE');
   const canStart = manages && mayStart && (!row.id || row.cancelledAt);
   const canCancel = manages && row.id && !row.cancelledAt && !row.cutoffAt && (row.departureDate ?? '') > row.businessDate;
@@ -57,8 +57,19 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
 
   const actions: Action[] = [];
   if (queue) actions.push({ label: 'View employee profile', to: '/employees/' + row.employeeId });
-  if (!queue && row.departureDetailsSupported) {
+  const completed = row.status === 'COMPLETED' || !!row.completedAt;
+  if (!queue && row.departureDetailsSupported && !(manages && completed)) {
     actions.push({ ...historyAction, to: '/offboarding/history?employeeId=' + row.employeeId });
+  }
+  if (!queue && manages && row.id && !row.cancelledAt && row.status !== 'CANCELLED') {
+    if (completed) {
+      actions.push({ label: 'View in history', to: '/offboarding/history?employeeId=' + row.employeeId });
+    } else {
+      const to = workspace.session.has('OFFBOARDING_QUEUE')
+        ? '/offboarding?employeeId=' + row.employeeId
+        : '/employees?workforce=ALL&openOffboarding=true&search=' + encodeURIComponent(employeeCode);
+      actions.push({ label: 'View in queue', to });
+    }
   }
   if (canStart) {
     if (row.departureDetailsSupported) {
@@ -72,7 +83,7 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
     message: 'Cancel the scheduled departure and access cutoff?',
     submit: () => workspace.api.offboardingService.cancel(row.employeeId, row.id!),
     successMessage: () => 'Offboarding canceled. Find this departure in Completed / History.',
-  })));
+  }), 'danger'));
 
   return [
     { title: queue ? row.employeeName : 'Offboarding', actions, details },
@@ -102,14 +113,16 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
   ];
 }
 
-export const offboardingPage: PageLoader = async workspace => {
-  const rows = await workspace.api.offboardingService.queue();
+export const offboardingPage: PageLoader = async (workspace, _, params) => {
+  const employeeId = params.get('employeeId');
+  const queue = await workspace.api.offboardingService.queue();
+  const rows = employeeId ? queue.filter(row => row.employeeId === employeeId) : queue;
   return {
     title: 'Offboarding queue', description: 'Review equipment returns, transfers and license revocations.',
-    actions: [historyAction],
+    actions: employeeId ? [{ label: 'All open departures', to: '/offboarding' }, historyAction] : [historyAction],
     sections: rows.flatMap(row => offboardingSections(workspace, row, false, true)),
     empty: rows.length ? undefined : 'No open offboarding',
-    emptyDescription: 'Scheduled departures and open obligations appear here. HR and super admins start offboarding from the employee profile.',
+    emptyDescription: 'Scheduled departures and open obligations appear here. Start offboarding from the employee profile as HR or a super admin. Completed and canceled cases are in Completed / History.',
   };
 };
 
