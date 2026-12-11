@@ -110,7 +110,7 @@ function profile(self: boolean): PageLoader {
         submit: data => employeeService.updateStatus(employeeId, read(data, 'status') as EmploymentStatus, null),
       })));
     }
-    const sections: Section[] = checklist ? offboardingSections(workspace, checklist, row.employmentStatus !== 'INACTIVE') : [];
+    const sections: Section[] = checklist ? offboardingSections(workspace, checklist, row.employmentStatus !== 'INACTIVE', false, row.employeeCode) : [];
     sections.push({
       title: 'Assigned equipment', actions: self && session.has('REQUEST_SUBMIT') ? [reportProblem(workspace, assets)] : [],
       list: assets.map(asset => ({ id: asset.id, title: link(`${asset.assetTag} · ${asset.name}`, '/assets/' + asset.id), detail: badge(asset.status) })),

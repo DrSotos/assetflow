@@ -34,9 +34,17 @@ export const planningPage: PageLoader = async (workspace, _, params) => {
     const software = expectedReleases.filter(item => item.type === 'SOFTWARE');
     sections.push({
       title: 'Available now',
-      details: sharedAvailability ? [['Unassigned equipment', sharedAvailability.equipment], ['Unallocated software seats', sharedAvailability.softwareSeats]]
+      details: sharedAvailability ? [
+        ['Shared inventory', 'All departments · current stock only'],
+        ['Unassigned equipment', workspace.session.has('ASSET_READ')
+          ? link(String(sharedAvailability.equipment), '/assets?status=AVAILABLE', undefined,
+            'View available equipment (' + sharedAvailability.equipment + ')') : sharedAvailability.equipment],
+        ['Unallocated software seats', sharedAvailability.softwareSeats],
+      ]
         : [['Shared inventory', 'The shared stock pool is shown under all departments.']],
-      actions: sharedAvailability ? undefined : [{ label: 'Show all departments', run: allDepartments }],
+      actions: sharedAvailability
+        ? (workspace.session.has('LICENSE_READ') ? [{ label: 'View licenses with available seats', to: '/licenses?available=true' }] : [])
+        : [{ label: 'Show all departments', run: allDepartments }],
     }, {
       title: 'Requested but unfulfilled',
       details: [['Equipment pending', demand.pendingEquipment], ['Equipment approved', demand.approvedEquipment],
@@ -48,7 +56,9 @@ export const planningPage: PageLoader = async (workspace, _, params) => {
     ].map(({ title, rows }) => ({
       title, empty: 'No expected releases in this range',
       list: rows.map(row => ({ id: row.id, title: row.label,
-        detail: `${formatDate(row.date)} · ${row.source === 'EXPECTED_RETURN' ? 'Expected return' : 'Scheduled departure'}` })),
+        detail: `${formatDate(row.date)} · ${row.source === 'EXPECTED_RETURN' ? 'Expected return'
+          : row.type === 'SOFTWARE' && row.date <= plan.asOf ? 'Pending license revocation · departure date'
+          : 'Scheduled departure'}` })),
     })));
   }
   return {
@@ -57,7 +67,7 @@ export const planningPage: PageLoader = async (workspace, _, params) => {
     controls: departments.length ? [{ label: 'Departments', value: departmentId ?? '', items: departments, allowEmpty: true,
       change: value => apply({ departmentId: value || null }) }] : undefined,
     dateRange: { from: plan.from, to: plan.to, apply: (start, end) => apply({ from: start, to: end }) },
-    controlHelp: 'Date filters apply to expected releases and scheduled departures. Future leave dates are unavailable.',
+    controlHelp: 'Date filters apply to expected releases and scheduled departures. Expected releases do not change current stock. Future leave dates are unavailable.',
     sections,
   };
 };

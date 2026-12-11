@@ -32,34 +32,34 @@ export const dashboardPage: PageLoader = async workspace => {
   return {
     title: 'Dashboard', description: `Welcome back, ${session.user()?.username ?? 'user'}.`, sectionGrid: true,
     metrics: [
+      ...(session.has('EMPLOYEE_READ') && data.currentWorkforce != null ? [
+        { label: 'Current workforce', headline: true, value: link(String(data.currentWorkforce), '/employees?workforce=CURRENT', undefined,
+          `View ${data.currentWorkforce} current employee${data.currentWorkforce === 1 ? '' : 's'}`), icon: 'users' },
+      ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.activeEmployees != null ? [
+        { label: 'Active employees', breakdown: true, value: link(String(data.activeEmployees), '/employees?workforce=ACTIVE', undefined,
+          `View ${data.activeEmployees} active employee${data.activeEmployees === 1 ? '' : 's'}`), icon: 'users' },
+      ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.employeesOnLeave != null ? [
+        { label: 'On leave', breakdown: true, value: link(String(data.employeesOnLeave), '/employees?workforce=ON_LEAVE', undefined,
+          `View ${data.employeesOnLeave} employee${data.employeesOnLeave === 1 ? '' : 's'} on leave`), icon: 'users' },
+      ] : []),
+      ...(session.has('EMPLOYEE_READ') && data.inactiveEmployees != null ? [
+        { label: 'Inactive / History', value: link(String(data.inactiveEmployees), '/employees?workforce=INACTIVE', undefined,
+          `View ${data.inactiveEmployees} inactive employee${data.inactiveEmployees === 1 ? '' : 's'}`), icon: 'history' },
+      ] : []),
+      ...(data.openOffboardings != null && (session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE')) ? [
+        { label: 'Offboarding in progress', value: link(String(data.openOffboardings), '/employees?workforce=ALL&openOffboarding=true', undefined,
+          `View ${data.openOffboardings} open departure${data.openOffboardings === 1 ? '' : 's'}`), detail: 'Until their effective date, scheduled departures count in both Current workforce and open offboarding.', icon: 'clipboard' },
+      ] : []),
       { label: 'Total assets', value: data.totalAssets, icon: 'boxes' },
       { label: 'Available assets', value: data.availableAssets, icon: 'boxes' },
       { label: 'Assigned assets', value: data.assignedAssets, icon: 'clipboard' },
       { label: 'Assets under repair', value: data.inRepairAssets, icon: 'repair', detail: `${data.pendingMaintenanceRequests} pending requests` },
       { label: 'Overdue returns', value: session.has('ASSIGNMENT_READ')
-        ? link(String(data.overdueAssignments), '/assignments?view=overdue', undefined, `View ${data.overdueAssignments} overdue returns`)
+        ? link(String(data.overdueAssignments), '/assignments?view=overdue', undefined, `View ${data.overdueAssignments} overdue return${data.overdueAssignments === 1 ? '' : 's'}`)
         : data.overdueAssignments, icon: 'history' },
       { label: 'Retired assets', value: data.retiredAssets, icon: 'boxes' },
-      ...(session.has('EMPLOYEE_READ') && data.currentWorkforce != null ? [
-        { label: 'Current workforce', value: link(String(data.currentWorkforce), '/employees?workforce=CURRENT', undefined,
-          `View ${data.currentWorkforce} current employees`), icon: 'users' },
-      ] : []),
-      ...(session.has('EMPLOYEE_READ') && data.activeEmployees != null ? [
-        { label: 'Active employees', value: link(String(data.activeEmployees), '/employees?workforce=ACTIVE', undefined,
-          `View ${data.activeEmployees} active employees`), icon: 'users' },
-      ] : []),
-      ...(session.has('EMPLOYEE_READ') && data.employeesOnLeave != null ? [
-        { label: 'On leave', value: link(String(data.employeesOnLeave), '/employees?workforce=ON_LEAVE', undefined,
-          `View ${data.employeesOnLeave} employees on leave`), icon: 'users' },
-      ] : []),
-      ...(session.has('EMPLOYEE_READ') && data.inactiveEmployees != null ? [
-        { label: 'Inactive / History', value: link(String(data.inactiveEmployees), '/employees?workforce=INACTIVE', undefined,
-          `View ${data.inactiveEmployees} inactive employees`), icon: 'history' },
-      ] : []),
-      ...(data.openOffboardings != null && (session.has('OFFBOARDING_MANAGE') || session.has('OFFBOARDING_QUEUE')) ? [
-        { label: 'Offboarding in progress', value: link(String(data.openOffboardings), '/employees?workforce=ALL&openOffboarding=true', undefined,
-          `View ${data.openOffboardings} open departures`), detail: 'Includes scheduled departures', icon: 'clipboard' },
-      ] : []),
       { label: 'Active licenses', value: data.activeSoftwareLicenses, icon: 'key', detail: `${data.licensesNearingExpiration} expiring soon` },
       { label: 'Warranties expiring soon', value: data.warrantiesNearingExpiration, icon: 'history' },
     ],

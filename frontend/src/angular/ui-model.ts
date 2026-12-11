@@ -78,7 +78,7 @@ export interface View {
   controlHelp?: string;
   sectionGrid?: boolean;
   details?: Detail[];
-  metrics?: { label: string; value: Content; detail?: string; icon?: string }[];
+  metrics?: { headline?: boolean; breakdown?: boolean; label: string; value: Content; detail?: string; icon?: string }[];
   table?: TableView;
   sections?: Section[];
   empty?: string;
