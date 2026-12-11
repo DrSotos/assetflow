@@ -1,3 +1,5 @@
+import { ButtonDirective } from 'primeng/button';
+import { InputText } from 'primeng/inputtext';
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -8,7 +10,7 @@ import { findDestination } from './routes';
 
 @Component({
   selector: 'af-login',
-  imports: [ReactiveFormsModule, IconComponent],
+  imports: [ButtonDirective, InputText, ReactiveFormsModule, IconComponent],
   template: `
     <main class="grid min-h-screen place-items-center bg-background px-3 py-6 supports-[height:100dvh]:min-h-dvh sm:px-5 sm:py-12">
       <div class="w-full min-w-0 max-w-sm">
@@ -20,20 +22,20 @@ import { findDestination } from './routes';
           <form [formGroup]="credentials" (ngSubmit)="submit()" class="mt-6 space-y-4">
             <div class="space-y-1.5">
               <label class="text-sm font-medium" for="login-name">Username or email</label>
-              <input class="af-input" id="login-name" autocomplete="username" maxlength="255" formControlName="username"
+              <input pInputText class="af-input" id="login-name" autocomplete="username" maxlength="255" formControlName="username"
                 required [attr.aria-invalid]="validation() && !credentials.controls.username.value.trim() ? 'true' : null"
                 [attr.aria-describedby]="validation() && !credentials.controls.username.value.trim() ? 'username-error' : null">
               @if (validation() && !credentials.controls.username.value.trim()) { <p id="username-error" class="text-sm text-destructive">Enter your username or email.</p> }
             </div>
             <div class="space-y-1.5">
               <label class="text-sm font-medium" for="login-password">Password</label>
-              <input class="af-input" id="login-password" type="password" autocomplete="current-password" maxlength="128"
+              <input pInputText class="af-input" id="login-password" type="password" autocomplete="current-password" maxlength="128"
                 formControlName="password" required [attr.aria-invalid]="validation() && !credentials.controls.password.value ? 'true' : null"
                 [attr.aria-describedby]="validation() && !credentials.controls.password.value ? 'password-error' : null">
               @if (validation() && !credentials.controls.password.value) { <p id="password-error" class="text-sm text-destructive">Enter your password.</p> }
             </div>
             @if (error()) { <p role="alert" class="rounded-md bg-destructive/10 p-3 text-sm text-destructive [overflow-wrap:anywhere]">{{error()}}</p> }
-            <button type="submit" class="af-button w-full" data-variant="primary" [disabled]="pending()">
+            <button pButton type="submit" class="af-button w-full" data-variant="primary" [disabled]="pending()">
               <af-icon name="login" [size]="16"/>{{pending() ? 'Signing in…' : 'Sign in'}}
             </button>
           </form>
