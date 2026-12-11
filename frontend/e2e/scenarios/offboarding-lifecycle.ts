@@ -43,6 +43,7 @@ test('offboarding shows failed, scheduled, canceled and completed outcomes on re
   await fit();
   await button(page, 'Schedule offboarding').click();
   await expect(dialog(page).getByRole('alert')).toHaveText('Departure date cannot precede the hire date');
+  await expect(page.getByRole('link', { name: /^View in (queue|history)$/ })).toHaveCount(0);
   const failed = await page.request.get(`/api/v1${profile}/offboarding`, { headers });
   expect((await failed.json()).id).toBeUndefined();
   await button(page, 'Back to edit').click();
@@ -56,12 +57,18 @@ test('offboarding shows failed, scheduled, canceled and completed outcomes on re
   await expect(page.getByText('Offboarding scheduled. See the departure date', { exact: false })).toBeVisible();
   await expect(page.getByText('SCHEDULED', { exact: true })).toBeVisible();
   await expect(page.getByText(notes, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'View in queue' }).click();
+  await expect(page).toHaveURL('/offboarding?employeeId=' + employee.id);
+  await expect(heading(page, employeeName)).toBeVisible();
+  await page.goto(profile);
   await page.reload();
   await expect(page.getByText('SCHEDULED', { exact: true })).toBeVisible();
 
   await page.setViewportSize({ width: 820, height: 1180 });
   await page.goto('/dashboard');
-  await page.getByRole('link', { name: /view \d+ open departures/i }).click();
+  const overview = await page.request.get('/api/v1/dashboard/overview', { headers });
+  const count = (await overview.json()).openOffboardings;
+  await page.getByRole('link', { name: `View ${count} open departure${count === 1 ? '' : 's'}`, exact: true }).click();
   await expect(page).toHaveURL(/openOffboarding=true/);
   await expect(page.getByRole('link', { name: employeeName, exact: true }).first()).toBeVisible();
   await page.goto('/offboarding');
@@ -88,7 +95,8 @@ test('offboarding shows failed, scheduled, canceled and completed outcomes on re
   await submitDialog(page, 'Schedule offboarding');
   await expect(page.getByText('Offboarding completed. There were no outstanding items', { exact: false })).toBeVisible();
   await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
-  await history.click();
+  await page.getByRole('link', { name: 'View in history' }).click();
+  await expect(page).toHaveURL('/offboarding/history?employeeId=' + employee.id);
   await expect(page.getByText('COMPLETED', { exact: true })).toBeVisible();
   await expect(page.getByText('CANCELLED', { exact: true })).toBeVisible();
   await fit();
