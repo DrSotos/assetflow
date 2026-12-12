@@ -87,6 +87,7 @@ Angular CLI serves the frontend on [port 5173](http://localhost:5173) and proxie
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database name and credentials. Compose supplies the internal JDBC URL. |
 | `POSTGRES_PORT`, `FRONTEND_PORT` | Loopback ports for native database tools and the packaged frontend. |
 | `DB_URL`, `SERVER_PORT` | Overrides for the native Spring Boot process. |
+| `ASSETFLOW_DEMO_PASSWORD` | Initial password for seeded development accounts. CI generates a new password per run. |
 | `SPRING_PROFILES_ACTIVE` | Controls development seeding and application settings. |
 | `JWT_SECRET`, `APP_ENCRYPTION_KEY` | JWT signing and license-key encryption. Use distinct secrets for real deployments. |
 | `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS` | Lifetime of access and refresh tokens. |
@@ -138,9 +139,9 @@ These views use sample records from an isolated development database.
 
 ![Asset inventory with search, filters and equipment records](docs/images/assets.png)
 
-### Assignment history
+### Active assignments
 
-![Assignment history showing equipment handovers](docs/images/history.png)
+![Active assignments showing equipment and recipients](docs/images/assignments.png)
 
 ## Project documentation
 
