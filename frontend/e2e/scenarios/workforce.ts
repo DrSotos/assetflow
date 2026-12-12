@@ -7,6 +7,17 @@ test('workforce dashboard follows an employee returning from leave in another ta
   await page.goto('/dashboard');
   await signInAfterRateLimit(page, 'admin');
   await expect(heading(page, 'Dashboard')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assets by status' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  const search = page.getByRole('dialog', { name: 'Search workspace' });
+  await expect(search).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveCount(0);
+  await page.getByRole('link', { name: 'Pending requests', exact: true }).click();
+  await expect(page.getByLabel('Request status')).toHaveValue('PENDING');
+  await button(page, 'Remove Request status filter, Pending').click();
+  await expect(page.getByLabel('Request status')).toHaveValue('');
+  await page.goto('/dashboard');
   const headers = { Authorization: `Bearer ${await page.evaluate(() => localStorage.getItem('assetflow_access_token'))}` };
   const groups = await page.request.get('/api/v1/departments', { headers });
   expect(groups.ok()).toBe(true);
@@ -87,6 +98,10 @@ test('workforce dashboard follows an employee returning from leave in another ta
     await button(page, 'Apply dates').click();
     await expect(release).toBeVisible();
     await expect(applied).toHaveText(initial);
+    await button(page, 'Undo edits').click();
+    await expect(page.locator('#range-error')).toHaveCount(0);
+    await through.fill(day(366));
+    await expect(page.getByRole('alert')).toContainText('366 days');
     await through.fill(day(10));
     await expect(page.locator('#range-error')).toHaveCount(0);
     await expect(applied).toHaveText(initial);
