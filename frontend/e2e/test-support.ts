@@ -1,6 +1,17 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 import { expect, type Page } from '@playwright/test';
 
-export const demoPassword = 'AssetFlowDev!2026';
+function developmentPassword(): string {
+  const env = resolve(import.meta.dirname, '../../.env');
+  const password = process.env.ASSETFLOW_DEMO_PASSWORD
+    || (existsSync(env) && parseEnv(readFileSync(env, 'utf8')).ASSETFLOW_DEMO_PASSWORD);
+  if (!password) throw new Error('Set ASSETFLOW_DEMO_PASSWORD for the disposable test database');
+  return password;
+}
+
+export const demoPassword = developmentPassword();
 
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 export const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });

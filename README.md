@@ -4,7 +4,7 @@ AssetFlow helps IT and HR answer three questions about a device or software seat
 
 A request can start with an employee, move through IT approval and end with a recorded handover. When that employee leaves, the same history helps IT find outstanding equipment and software access.
 
-[Quick start](#start-with-docker-compose) · [Development](#develop-locally) · [Testing](#api-and-tests) · [Deployment](#deployment) · [Documentation](#project-documentation)
+[Quick start](#start-with-docker-compose) · [Development](#develop-locally) · [Testing](#api-and-tests) · [Deployment](#deployment) · [Screenshots](#screenshots) · [Documentation](#project-documentation)
 
 ## What you can do
 
@@ -40,7 +40,7 @@ On Windows PowerShell, use `Copy-Item .env.example .env` for the first command. 
 | `hr` | HR manager |
 | `employee` | Employee self-service |
 
-The five demo accounts use the [development password defined in the seed runner](backend/src/main/java/com/assetflow/security/DevSecuritySeedRunner.java#L29). These credentials are public test data. Use them only on an isolated development database. The seed runner creates accounts only when the user table is empty, so restarting Compose preserves changed passwords.
+The five demo accounts use `ASSETFLOW_DEMO_PASSWORD` from your local `.env`. The [sample value](.env.example) is public test data. Use it only on an isolated development database. If you have an older `.env`, add this setting before creating a fresh database. The seed runner creates accounts only when the user table is empty, so restarting Compose preserves changed passwords.
 
 ### Try a complete workflow
 
@@ -71,6 +71,7 @@ The backend uses Java 21, Maven 3.9, Spring Boot, Spring Security, JPA, PostgreS
 For watch mode, start only PostgreSQL with `docker compose up -d --wait postgres` after copying `.env`. Run the following in separate terminals at the project root.
 
 ```bash
+# Export ASSETFLOW_DEMO_PASSWORD from your local .env before starting a fresh database.
 mvn -f backend/pom.xml -Dspring-boot.run.profiles=dev spring-boot:run
 ```
 
@@ -86,6 +87,7 @@ Angular CLI serves the frontend on [port 5173](http://localhost:5173) and proxie
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Database name and credentials. Compose supplies the internal JDBC URL. |
 | `POSTGRES_PORT`, `FRONTEND_PORT` | Loopback ports for native database tools and the packaged frontend. |
 | `DB_URL`, `SERVER_PORT` | Overrides for the native Spring Boot process. |
+| `ASSETFLOW_DEMO_PASSWORD` | Initial password for seeded development accounts. CI generates a new password per run. |
 | `SPRING_PROFILES_ACTIVE` | Controls development seeding and application settings. |
 | `JWT_SECRET`, `APP_ENCRYPTION_KEY` | JWT signing and license-key encryption. Use distinct secrets for real deployments. |
 | `JWT_ACCESS_EXPIRATION_MS`, `JWT_REFRESH_EXPIRATION_MS` | Lifetime of access and refresh tokens. |
@@ -103,7 +105,7 @@ npm test --prefix frontend
 npm run build --prefix frontend
 ```
 
-The backend suite starts PostgreSQL with Testcontainers and requires Docker. For browser tests with a separate temporary database, run the following from the project root.
+The backend suite starts PostgreSQL with Testcontainers and requires Docker. For browser tests, copy `.env.example` to `.env` if needed and set `ASSETFLOW_DEMO_PASSWORD` to the same value for Compose and Playwright. With a separate temporary database, run the following from the project root.
 
 ```bash
 docker compose -f docker-compose.test.yml up -d --wait
@@ -125,11 +127,21 @@ The numbered browser specs run with one worker against a shared sign-in limit. W
 - **First production start** — Use the `production` profile, unique signing and encryption keys, and the [bootstrap admin procedure](docs/deployment.md#preparing-a-production-environment). Keep passwords and private keys in the hosting provider's secret settings. Only the API address belongs in the browser build.
 - **Scheduled work** — The API processes departures and reminders while running and catches up on startup. Use an always-on API if these jobs must run during idle periods.
 
-## Earlier dashboard screenshot
+## Screenshots
 
-This image shows the dashboard before the workspace redesign.
+These views use sample records from an isolated development database.
 
-![AssetFlow dashboard showing inventory counts, category and status breakdowns, and assignment activity](docs/images/dashboard.png)
+### Operations dashboard
+
+![Dashboard with workforce totals, asset status and monthly assignments](docs/images/dashboard.png)
+
+### Asset inventory
+
+![Asset inventory with search, filters and equipment records](docs/images/assets.png)
+
+### Active assignments
+
+![Active assignments showing equipment and recipients](docs/images/assignments.png)
 
 ## Project documentation
 
@@ -137,3 +149,7 @@ This image shows the dashboard before the workspace redesign.
 - [REST API guide](docs/api.md)
 - [Docker delivery, release workflow and operations](docs/deployment.md)
 - [Verification and test coverage](docs/verification.md)
+
+## License
+
+Copyright © 2026 DrSotos. All rights reserved. See [LICENSE](LICENSE) for the terms of portfolio review.

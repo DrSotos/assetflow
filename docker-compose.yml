@@ -26,6 +26,7 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      ASSETFLOW_DEMO_PASSWORD: ${ASSETFLOW_DEMO_PASSWORD:-}
       SERVER_PORT: 8080
       SERVER_FORWARD_HEADERS_STRATEGY: native
       DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-assetflow}
