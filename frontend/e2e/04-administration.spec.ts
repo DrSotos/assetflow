@@ -87,6 +87,10 @@ test('organization changes, user administration and audit records are saved', as
   await submitDialog(page, 'Reset password');
 
   await navigate(page, 'Audit log');
+  // Locate this run's records even if other activity pushes them off the first page.
+  const auditSearch = page.getByRole('textbox', { name: 'Search audit log' });
+  await auditSearch.fill(id);
+  await auditSearch.press('Enter');
   for (const [event, before, after] of [
     [`Updated location ${location}`, { floor: '1' }, { floor: '2', building: 'QA Building' }],
     [`Updated department ${department}`, { description: 'Initial QA description', managerName: null },
