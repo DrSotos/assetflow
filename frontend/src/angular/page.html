@@ -3,16 +3,16 @@
     <button class="af-button" type="button" (click)="load()">Retry</button>
   </div>
 } @else if (view(); as view) {
-  <div class="space-y-6">
+  <div class="page-stack" [attr.data-layout]="view.layout">
     @if (view.back?.to; as to) {
-      <a class="text-sm text-primary hover:underline" [routerLink]="path(to)">{{view.back?.label}}</a>
+      <a class="text-sm text-primary hover:underline" [routerLink]="backLink(to)">{{view.back?.label}}</a>
     }
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
         <h1 class="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">{{view.title}}</h1>
         @if (view.description) { <p class="mt-1 text-sm text-muted-foreground">{{view.description}}</p> }
       </div>
-      <div class="flex flex-wrap gap-2">
+      <div class="page-actions flex flex-wrap gap-2">
         @for (field of view.headerFilters || []; track field.label) {
           <select class="af-input w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
             @for (item of field.items; track item.value) { <option [value]="item.value">{{item.label}}</option> }
@@ -21,6 +21,13 @@
         @if (view.actions?.length) { <af-content [value]="{actions: view.actions}"/> }
       </div>
     </header>
+    @if (view.overview; as overview) { <af-overview [data]="overview"/> }
+    @if (view.guidance; as guide) {
+      <aside class="guidance">
+        <af-content [value]="{ status: guide.status }"/>
+        <div><h2>{{guide.title}}</h2><p>{{guide.message}}</p></div>
+      </aside>
+    }
     @if (view.empty) {
       <div class="rounded-lg border bg-card p-8 text-center">
         <h2 class="font-medium">{{view.empty}}</h2>
@@ -29,7 +36,7 @@
     }
     @if (view.details; as details) { <ng-container *ngTemplateOutlet="detailGrid; context: {$implicit: details}"/> }
     @if (view.controls || view.dateRange) {
-      <div class="space-y-3 rounded-lg border bg-card p-4">
+      <div class="scope space-y-3 rounded-lg border bg-card p-4">
         <div class="flex flex-wrap gap-2">
           @for (field of view.controls || []; track field.label) {
             <select class="af-input sm:w-auto" [ngModel]="field.value" [attr.aria-label]="field.label" (ngModelChange)="field.change($event)">
@@ -49,13 +56,16 @@
             <label class="min-w-0 text-sm" for="planning-to">Forecast through
               <input #toDate id="planning-to" class="af-input mt-1 block w-full" type="date" required [value]="range.to"
                 [min]="range.from" [max]="rangeEndLimit(range.from)"
-                [attr.aria-invalid]="toDate.validity.rangeUnderflow || null"
-                [attr.aria-describedby]="toDate.validity.rangeUnderflow ? 'range-error' : null"
+                [attr.aria-invalid]="(toDate.validity.rangeUnderflow || toDate.validity.rangeOverflow) || null"
+                [attr.aria-describedby]="(toDate.validity.rangeUnderflow || toDate.validity.rangeOverflow) ? 'range-error' : null"
                 (input)="toDate.min = fromDate.value">
             </label>
             <button type="submit" class="af-button" data-variant="primary">Apply dates</button>
+            <button type="button" class="af-button" (click)="restoreDates(fromDate, toDate, range)">Undo edits</button>
             @if (toDate.validity.rangeUnderflow) {
               <p id="range-error" role="alert" class="w-full text-sm text-destructive">Forecast through must be on or after Forecast from.</p>
+            } @else if (toDate.validity.rangeOverflow) {
+              <p id="range-error" role="alert" class="w-full text-sm text-destructive">Choose a period of 366 days or fewer.</p>
             }
           </form>
         }
@@ -65,8 +75,7 @@
     @if (view.metrics; as metrics) {
       <dl class="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
         @for (metric of metrics; track metric.label) {
-          <div [class.workforce-headline]="metric.headline" [class.workforce-part]="metric.breakdown"
-            class="min-w-0 rounded-lg border bg-card p-3 [overflow-wrap:anywhere] sm:p-4">
+          <div class="min-w-0 rounded-lg border bg-card p-3 [overflow-wrap:anywhere] sm:p-4">
             <dt class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground">
               <span>{{metric.label}}</span>
               @if (metric.icon; as icon) { <span class="rounded-lg bg-primary/10 p-1.5 text-primary"><af-icon [name]="icon" [size]="17"/></span> }
@@ -78,7 +87,7 @@
       </dl>
     }
     @if (view.table; as table) { <af-records [table]="table"/> }
-    <div [class]="view.sectionGrid ? 'grid gap-6 lg:grid-cols-2' : 'space-y-6'">
+    <div class="sections" [class]="view.sectionGrid ? 'grid gap-6 lg:grid-cols-2' : 'space-y-6'">
     @for (section of view.sections || []; track section.title + $index) {
       <section class="min-w-0 space-y-3" [class]="section.wide ? 'lg:col-span-2' : ''">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -112,24 +121,6 @@
             } @empty { <li class="text-sm text-muted-foreground">No data available</li> }
           </ul>
         }
-        @if (section.trend; as trend) {
-          <div class="rounded-lg border bg-card p-4">
-            @if (trend.length) {
-              <svg viewBox="0 0 700 230" role="img" aria-label="Monthly assignment counts" class="w-full max-h-80 text-primary">
-                <line x1="30" y1="186" x2="670" y2="186" stroke="currentColor" opacity=".28"/>
-                <polyline [attr.points]="trendPoints(trend)" fill="none" stroke="currentColor" stroke-width="3"/>
-                @for (month of trend; track month.month; let i = $index) {
-                  <g [attr.transform]="'translate(' + (40 + i * 620 / (trend.length > 1 ? trend.length - 1 : 1)) + ',0)'">
-                    <title>{{month.month}} · {{month.count}} assignments</title>
-                    <circle [attr.cy]="185 - width(month.count, trend) * 1.5" r="4" fill="currentColor"/>
-                    <text y="205" text-anchor="middle" fill="currentColor" font-size="12">{{month.month}}</text>
-                  </g>
-                }
-              </svg>
-              <ul class="sr-only">@for (month of trend; track month.month) { <li>{{month.month}} · {{month.count}}</li> }</ul>
-            } @else { <p class="text-sm text-muted-foreground">No assignment activity yet.</p> }
-          </div>
-        }
       </section>
     }
     </div>
@@ -138,7 +129,7 @@
   <div role="status" aria-label="Loading" class="h-48 animate-pulse rounded-lg border bg-muted"></div>
 }
 <ng-template #detailGrid let-details>
-  <div class="min-w-0 rounded-lg border bg-card p-4 sm:p-5">
+  <div class="detail-grid min-w-0 rounded-lg border bg-card p-4 sm:p-5">
     <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
       @for (entry of details; track entry[0]) {
         <div class="min-w-0">

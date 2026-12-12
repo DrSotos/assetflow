@@ -17,13 +17,13 @@ export const planningPage: PageLoader = async (workspace, _, params) => {
   const sections: Section[] = [];
   const workforce = plan.workforce;
   if (workforce) sections.push({
-    title: 'Workforce today',
+    title: 'Workforce today', wide: true,
     details: [['Current workforce', workforce.current], ['Active', workforce.active], ['On leave', workforce.onLeave],
       ['Inactive / History', workforce.inactive], ...(workforce.openOffboardings == null ? [] :
         [['Offboarding in progress', workforce.openOffboardings] as [string, number]])],
   });
   if (plan.scheduledDepartures) sections.push({
-    title: 'Scheduled departures', empty: 'No scheduled departures in this range',
+    title: 'Scheduled departures', wide: true, empty: 'No scheduled departures in this range',
     list: plan.scheduledDepartures.map(row => ({
       id: row.id, title: link(row.employeeName, '/employees/' + row.employeeId), detail: formatDate(row.date),
     })),
@@ -62,7 +62,7 @@ export const planningPage: PageLoader = async (workspace, _, params) => {
     })));
   }
   return {
-    title: 'Resource planning',
+    title: 'Resource planning', layout: 'planning', sectionGrid: true,
     description: `Current snapshot as of ${formatDate(plan.asOf)}. Forecasts are based on recorded dates.`,
     controls: departments.length ? [{ label: 'Departments', value: departmentId ?? '', items: departments, allowEmpty: true,
       change: value => apply({ departmentId: value || null }) }] : undefined,

@@ -61,13 +61,23 @@ export interface Section {
   table?: TableView;
   actions?: Action[];
   bars?: { label: string; count: number }[];
-  trend?: { month: string; count: number }[];
   wide?: boolean;
   empty?: string;
 }
 export interface Control { label: string; value: string; items: Option[]; allowEmpty?: boolean; change: (value: string) => void }
 export interface DateRange { from: string; to: string; apply: (from: string, to: string) => void }
+export interface Metric { label: string; value: Content; detail?: string; icon?: string }
+export interface Overview {
+  people: Metric[];
+  followUp: Metric[];
+  stock: { label: string; count: number; color: string; value: Content }[];
+  total: Content;
+  trend: { month: string; count: number }[];
+}
 export interface View {
+  overview?: Overview;
+  guidance?: { title: string; message: string; status: string };
+  layout?: 'planning' | 'profile';
   title: string;
   description?: string;
   actions?: Action[];
@@ -78,7 +88,7 @@ export interface View {
   controlHelp?: string;
   sectionGrid?: boolean;
   details?: Detail[];
-  metrics?: { headline?: boolean; breakdown?: boolean; label: string; value: Content; detail?: string; icon?: string }[];
+  metrics?: Metric[];
   table?: TableView;
   sections?: Section[];
   empty?: string;

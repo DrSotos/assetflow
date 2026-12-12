@@ -1,11 +1,12 @@
 import type { AuthResponse, AuthUserSummary } from '@/types/api';
-import { AUTH_REQUEST_TIMEOUT_MS, type ApiClient } from './api-client';
+import type { ApiClient } from './api-client';
 
 export function createAuthService(client: ApiClient) {
   return {
     login: (usernameOrEmail: string, password: string) =>
       client.post<AuthResponse>('/auth/login', { usernameOrEmail, password }, {
-        timeout: AUTH_REQUEST_TIMEOUT_MS,
+        // Allow a cold server to start without replaying credentials.
+        timeout: 240_000,
       }).then((r) => r.data),
     logout: (refreshToken: string) =>
       client.post('/auth/logout', { refreshToken }).then((r) => r.data),

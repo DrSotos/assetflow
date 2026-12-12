@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Request } from '@playwright/test';
-import { button, heading, navigate, dialog, field, signIn, submitDialog, chooseMatchingOption } from '../test-support';
+import { button, heading, navigate, dialog, field, signIn, submitDialog, chooseMatchingOption } from './test-support';
 
 test('equipment, maintenance, licensing and reporting persist through the API', async ({ page }) => {
   const id = randomUUID().slice(0, 8);

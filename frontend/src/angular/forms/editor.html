@@ -24,7 +24,7 @@
           </fieldset>
         } @else {
           <div class="min-w-0" [class]="field.type === 'textarea' || field.lookup ? 'sm:col-span-2' : ''">
-            <label [for]="id + '-' + field.name" class="mb-1.5 block text-sm font-medium">{{field.label}}</label>
+            <label [for]="id + '-' + field.name" class="mb-1.5 block text-sm font-medium" [class.required-field]="field.required">{{field.label}}</label>
             @if (field.lookup) {
               <af-lookup [field]="field" [fieldId]="id + '-' + field.name" [control]="form.controls[field.name]" (ready)="ready(field.name, $event)"/>
             } @else if (field.items || field.loadItems) {

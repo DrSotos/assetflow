@@ -1,10 +1,10 @@
-<div class="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[5.25rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)]">
+<div class="min-h-screen supports-[height:100dvh]:min-h-dvh lg:grid lg:grid-cols-[5.25rem_minmax(0,1fr)] xl:grid-cols-[15.25rem_minmax(0,1fr)]">
   <a href="#main" [attr.tabindex]="menu() ? -1 : null" class="sr-only z-50 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:rounded-md focus:bg-card focus:p-3">Skip to content</a>
   @if (menu()) { <div aria-hidden="true" class="fixed inset-0 z-30 bg-black/40 lg:hidden" (click)="closeMenu()"></div> }
   <aside id="navigation" [attr.role]="menu() ? 'dialog' : null" [attr.aria-modal]="menu() ? 'true' : null" [attr.aria-label]="menu() ? 'Navigation' : null"
     (keydown)="navigateMenu($event)" [class.flex]="menu()" [class.hidden]="!menu()"
-    class="fixed inset-y-0 left-0 z-40 w-72 max-w-[calc(100%-2rem)] flex-col border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-full lg:max-w-none lg:supports-[height:100dvh]:h-dvh">
-    <div class="flex h-16 shrink-0 items-center justify-between gap-1 border-b px-3 lg:justify-center lg:px-2 xl:justify-start xl:px-5">
+    class="rail fixed inset-y-0 left-0 z-40 w-72 max-w-[calc(100%-2rem)] flex-col border-r bg-card lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-full lg:max-w-none lg:supports-[height:100dvh]:h-dvh">
+    <div class="brand flex h-16 shrink-0 items-center justify-between gap-1 border-b px-3 lg:justify-center lg:px-2 xl:justify-start xl:px-5">
       <a routerLink="/" (click)="closeMenu()" class="flex min-w-0 items-center gap-2 text-lg font-semibold tracking-tight">
         <span class="shrink-0 rounded-lg bg-primary p-2 text-primary-foreground"><af-icon name="boxes"/></span>
         <span class="lg:sr-only xl:not-sr-only">AssetFlow</span>
@@ -24,22 +24,23 @@
         </div>
       }
     </nav>
-    <div class="flex shrink-0 items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:justify-center lg:px-2 xl:px-3">
+    <div class="identity flex shrink-0 items-center gap-2 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:justify-center lg:px-2 xl:px-3">
       <div class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold uppercase lg:hidden xl:grid">{{session.user()?.username?.slice(0, 1)}}</div>
-      <div class="min-w-0 flex-1 truncate text-sm font-medium lg:hidden xl:block" [title]="session.user()?.email || ''">{{session.user()?.username}}</div>
+      <div class="min-w-0 flex-1 truncate text-sm font-medium lg:hidden xl:block" [title]="session.user()?.email || ''">{{session.user()?.username}}<small class="block truncate">{{role()}}</small></div>
       <button class="af-button" data-variant="link" aria-label="Sign out" [disabled]="leaving()" (click)="logout()"><af-icon name="logout"/></button>
     </div>
   </aside>
   <div class="min-w-0" [attr.inert]="menu() ? '' : null">
-    <header class="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-card px-3 sm:h-16 sm:gap-2 sm:px-6 lg:px-7">
+    <header class="topbar sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-card px-3 sm:h-16 sm:gap-2 sm:px-6 lg:px-7">
       <button #menuToggle class="af-button shrink-0 lg:hidden" data-variant="link" aria-label="Toggle navigation" aria-controls="navigation"
         [attr.aria-expanded]="menu()" (click)="openMenu()"><af-icon name="menu" [size]="20"/></button>
       <a routerLink="/" class="mr-auto px-1 text-sm font-semibold tracking-tight sm:hidden">AssetFlow</a>
+      <span class="hidden sm:flex items-center gap-2 text-sm font-medium"><af-icon name="boxes" [size]="16"/>{{area()}}</span>
       @if (canSearch()) {
-        <button class="af-button shrink-0 px-3 text-muted-foreground sm:w-56 sm:justify-start sm:px-4" aria-label="Search workspace"
-          (click)="workspace.searchOpen.set(true)"><af-icon name="search" [size]="16"/><span class="hidden sm:inline">Search workspace</span></button>
+        <button class="quick-search af-button shrink-0 px-3 text-muted-foreground sm:justify-start" aria-keyshortcuts="Control+k Meta+k" aria-label="Search workspace"
+          (click)="workspace.searchOpen.set(true)"><af-icon name="search" [size]="16"/><span class="hidden sm:inline">Search workspace</span><kbd class="hidden md:block">Ctrl K</kbd></button>
       }
-      <div class="ml-auto flex items-center gap-1">
+      <div class="flex items-center gap-1" [class.ml-auto]="!canSearch()">
         <a routerLink="/notifications" [attr.aria-label]="unread() ? 'Notifications, ' + unread() + ' unread' : 'Notifications'"
           class="relative grid h-11 w-11 place-items-center rounded-md hover:bg-muted sm:h-9 sm:w-9">
           <af-icon name="bell"/>

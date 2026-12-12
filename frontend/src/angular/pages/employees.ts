@@ -130,7 +130,7 @@ function profile(self: boolean): PageLoader {
       sections.push({ title: 'Software licenses', table: records(columns, (_, page) => employeeService.getLicenses(employeeId, page)) });
     }
     return {
-      title: self ? 'My equipment' : row.fullName, description: self ? row.fullName : row.employeeCode,
+      layout: 'profile', title: self ? 'My equipment' : row.fullName, description: self ? row.fullName : row.employeeCode,
       back: self ? undefined : { label: '← Back to employees', to: '/employees' }, actions, sections,
       details: [
         ['Work email', row.workEmail], ['Phone number', row.phoneNumber], ['Job title', row.jobTitle], ['Department', row.departmentName],

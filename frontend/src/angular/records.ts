@@ -1,5 +1,5 @@
 import { InputText } from 'primeng/inputtext';
-import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -25,6 +25,21 @@ export class RecordsComponent {
   readonly error = signal('');
   readonly pending = signal(true);
   readonly query = signal<TableQuery>({ search: '', sort: '' });
+  readonly applied = computed(() => {
+    const query = this.query();
+    const items = (this.table().filters ?? []).flatMap(field => {
+      const match = field.items.find(item => item.value === query[field.name]);
+      return match && !field.mandatory && match.value
+        ? [{ key: field.name, label: field.label, value: match.label }] : [];
+    });
+    if (query.search) items.unshift({ key: 'search', label: 'Search', value: query.search });
+    for (const key of this.table().manualFilters ?? []) {
+      if (query[key]) items.push({ key, label: key === 'actionType' ? 'Action' : 'Entity', value: query[key] });
+    }
+    return items;
+  });
+
+  remove(key: string) { this.update({ [key]: this.table().defaults?.[key] ?? '' }); }
   readonly page = signal(0);
   readonly showFilters = signal(false);
   readonly hidden = signal<string[]>([]);

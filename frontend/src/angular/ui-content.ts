@@ -9,7 +9,7 @@ import type { Cell, Content } from './ui-model';
   host: { class: 'contents' },
   template: `
     @if (cell().to; as path) {
-      <a class="font-medium text-primary hover:underline" [routerLink]="url(path)"
+      <a class="font-medium text-primary hover:underline" [routerLink]="url(path)" [state]="{ listUrl: router.url }"
         [attr.aria-label]="cell().aria || null">{{text()}}</a>
     } @else if (cell().code) {
       <code class="break-all">{{text() || '—'}}</code>
@@ -42,7 +42,7 @@ export class ContentComponent {
     const value = this.value();
     return value !== null && typeof value === 'object' ? value : { text: value };
   });
-  private readonly router = inject(Router);
+  readonly router = inject(Router);
   readonly text = computed(() => {
     const value = this.cell().text;
     return typeof value === 'function' ? value() : value;

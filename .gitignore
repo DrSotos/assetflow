@@ -23,10 +23,13 @@ test-results/
 # IDE & OS
 .idea/
 *.iml
-.vscode/
+.vscode/*
+!.vscode/settings.json
 .DS_Store
 Thumbs.db
 logs/
 *.log
 /frontend/public/runtime-config.js
 /frontend/.angular/
+/floorplan/
+/.github/modernize/

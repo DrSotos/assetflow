@@ -5,6 +5,7 @@ const origin = composeOrigin ?? 'http://127.0.0.1:15173';
 
 export default defineConfig({
   testDir: './e2e',
+  // Numbered specs run in order against one seeded API and a shared sign-in rate limit.
   workers: 1,
   timeout: 60_000,
   use: {
