@@ -40,3 +40,9 @@ export async function chooseMatchingOption(page: Page, name: string, match: RegE
   if (!value) throw new Error(`The ${name} option has no identifier`);
   await select.selectOption(value);
 }
+
+export async function expectFit(page: Page) {
+  await expect.poll(() => page.evaluate(() =>
+    Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth
+  )).toBeLessThanOrEqual(1);
+}

@@ -30,3 +30,5 @@ logs/
 *.log
 /frontend/public/runtime-config.js
 /frontend/.angular/
+/floorplan/
+/.github/modernize/
