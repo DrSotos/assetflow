@@ -403,7 +403,7 @@ h1, h2, h3 { text-wrap: pretty; }
     justify-items: center;
     align-self: stretch;
     width: 100%;
-    background: radial-gradient(ellipse at 50% 38%, #21447e, #101e36 68%);
+    background: #101e36;
     color: #f3f7ff;
     text-align: center;
   }
