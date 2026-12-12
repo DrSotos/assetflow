@@ -86,7 +86,7 @@ export function offboardingSections(workspace: Workspace, row: OffboardingCheckl
   }), 'danger'));
 
   return [
-    { title: queue ? row.employeeName : 'Offboarding', actions, details },
+    { title: queue ? row.employeeName : 'Offboarding', wide: queue, actions, details },
     {
       title: 'Outstanding equipment · IT', empty: 'No outstanding equipment.',
       list: row.equipment.map(item => {
@@ -118,11 +118,15 @@ export const offboardingPage: PageLoader = async (workspace, _, params) => {
   const queue = await workspace.api.offboardingService.queue();
   const rows = employeeId ? queue.filter(row => row.employeeId === employeeId) : queue;
   return {
-    title: 'Offboarding queue', description: 'Review equipment returns, transfers and license revocations.',
-    actions: employeeId ? [{ label: 'All open departures', to: '/offboarding' }, historyAction] : [historyAction],
+    title: 'Offboarding queue', sectionGrid: true, description: 'Review equipment returns, transfers and license revocations.',
+    actions: employeeId ? [
+      { label: 'All open departures', to: '/offboarding' },
+      { ...historyAction, to: '/offboarding/history?employeeId=' + encodeURIComponent(employeeId) },
+    ] : [historyAction],
     sections: rows.flatMap(row => offboardingSections(workspace, row, false, true)),
     empty: rows.length ? undefined : 'No open offboarding',
-    emptyDescription: 'Scheduled departures and open obligations appear here. Start offboarding from the employee profile as HR or a super admin. Completed and canceled cases are in Completed / History.',
+    emptyDescription: employeeId ? 'This employee has no open departure. Check Completed / History or show all open departures.'
+      : 'Scheduled departures and open obligations appear here. Start offboarding from the employee profile as HR or a super admin. Completed and canceled cases are in Completed / History.',
   };
 };
 

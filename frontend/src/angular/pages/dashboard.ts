@@ -33,7 +33,7 @@ export const dashboardPage: PageLoader = async workspace => {
   };
   const stockLink = (count: number, status?: string) => session.has('ASSET_READ')
     ? link(String(count), '/assets' + (status ? '?status=' + status : ''), undefined,
-      status ? 'View ' + count + ' assets · ' + labelOf(status) : 'View all assets')
+      status ? `View ${count} ${count === 1 ? 'asset' : 'assets'} · ${labelOf(status)}` : 'View all assets')
     : count;
   return {
     title: 'Dashboard', description: `Welcome back, ${session.user()?.username ?? 'user'}.`, sectionGrid: true,
@@ -44,7 +44,7 @@ export const dashboardPage: PageLoader = async workspace => {
         ? [action('Assign equipment', () => workspace.edit(assignmentEditor(workspace, 'assign')), 'primary')] : []),
     ],
     overview: {
-      total: stockLink(data.totalAssets),
+      total: stockLink(assets.totalAssets),
       stock: assets.byStatus.map(row => ({
         label: labelOf(row.label), color: colors[row.label] ?? '#9266cc',
         count: row.count, value: stockLink(row.count, row.label),

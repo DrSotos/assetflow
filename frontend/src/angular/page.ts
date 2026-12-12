@@ -8,7 +8,7 @@ import { ContentComponent } from './ui-content';
 import { OverviewComponent } from './overview';
 import { IconComponent } from './icons';
 import { RecordsComponent } from './records';
-import type { PageLoader, View } from './ui-model';
+import type { DateRange, PageLoader, View } from './ui-model';
 import { Workspace } from './workspace';
 
 @Component({
@@ -68,6 +68,13 @@ export class PageComponent {
     const list: unknown = history.state?.listUrl;
     const target = typeof list === 'string' && list.startsWith(to + '?') ? list : to;
     return this.workspace.router.parseUrl(target);
+  }
+
+  restoreDates(start: HTMLInputElement, end: HTMLInputElement, range: DateRange) {
+    start.value = range.from;
+    end.value = range.to;
+    end.min = range.from;
+    end.max = this.rangeEndLimit(range.from);
   }
 
   rangeEndLimit(start: string) {

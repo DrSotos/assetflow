@@ -61,7 +61,7 @@
                 (input)="toDate.min = fromDate.value">
             </label>
             <button type="submit" class="af-button" data-variant="primary">Apply dates</button>
-            <button type="button" class="af-button" (click)="fromDate.value = range.from; toDate.value = range.to; toDate.min = range.from; toDate.max = rangeEndLimit(range.from)">Undo edits</button>
+            <button type="button" class="af-button" (click)="restoreDates(fromDate, toDate, range)">Undo edits</button>
             @if (toDate.validity.rangeUnderflow) {
               <p id="range-error" role="alert" class="w-full text-sm text-destructive">Forecast through must be on or after Forecast from.</p>
             } @else if (toDate.validity.rangeOverflow) {

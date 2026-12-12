@@ -42,7 +42,7 @@ h2 { font-size: 1rem; font-weight: 650; letter-spacing: -.02em; margin-bottom: 1
 .ring div { display: grid; align-content: center; text-align: center; background: hsl(var(--card)); height: 100%; border-radius: inherit; }
 .ring strong { font-size: 1.8rem; letter-spacing: -.04em; }
 ol { display: flex; gap: .65rem; overflow-x: auto; padding-bottom: .45rem; }
-li { flex: 1 0 3.1rem; text-align: center; font-size: .76rem; }
+li { flex: 1 0 2.8rem; text-align: center; font-size: .76rem; }
 .column {
   display: flex;
   height: 10.5rem;
@@ -59,7 +59,7 @@ li span { display: block; margin-top: .45rem; font-size: .72rem; }
   .inventory { grid-template-columns: minmax(8rem, .95fr) 1.1fr; }
 }
 @container overview (min-width: 44rem) {
-  .workforce dl { grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .workforce dl { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .workforce dl > div:first-child { grid-column: auto; }
   .workforce dl > div + div { border-left: 1px solid hsl(var(--border)); padding-left: 1.2rem; }
   .follow { grid-template-columns: repeat(4,minmax(0,1fr)); }

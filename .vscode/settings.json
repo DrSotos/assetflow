@@ -1,0 +1,13 @@
+{
+  "files.exclude": {
+    ".github/modernize": true,
+    "backend/target": true,
+    "floorplan/.cache": true,
+    "frontend/.angular": true,
+    "frontend/dist": true,
+    "frontend/node_modules": true,
+    "frontend/playwright-report": true,
+    "frontend/test-results": true,
+    "frontend/public/runtime-config.js": true
+  }
+}
