@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { extractErrorMessage } from './api/api-client';
 import { ContentComponent } from './ui-content';
+import { OverviewComponent } from './overview';
 import { IconComponent } from './icons';
 import { RecordsComponent } from './records';
 import type { PageLoader, View } from './ui-model';
@@ -12,7 +13,7 @@ import { Workspace } from './workspace';
 
 @Component({
   selector: 'af-page',
-  imports: [RouterLink, FormsModule, NgTemplateOutlet, ContentComponent, RecordsComponent, IconComponent],
+  imports: [OverviewComponent, RouterLink, FormsModule, NgTemplateOutlet, ContentComponent, RecordsComponent, IconComponent],
   templateUrl: './page.html',
 })
 export class PageComponent {
@@ -62,11 +63,12 @@ export class PageComponent {
     return 100 * count / Math.max(1, ...rows.map(row => row.count));
   }
 
-  trendPoints(rows: { count: number }[]) {
-    return rows.map((row, i) => `${40 + i * 620 / Math.max(1, rows.length - 1)},${185 - this.width(row.count, rows) * 1.5}`).join(' ');
+  backLink(to: string) {
+    // Restore only the matching list, never a different destination from history.
+    const list: unknown = history.state?.listUrl;
+    const target = typeof list === 'string' && list.startsWith(to + '?') ? list : to;
+    return this.workspace.router.parseUrl(target);
   }
-
-  path(to: string) { return this.workspace.router.parseUrl(to); }
 
   rangeEndLimit(start: string) {
     if (!start) return '';

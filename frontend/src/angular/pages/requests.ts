@@ -65,6 +65,7 @@ export const requestsPage: PageLoader = workspace => {
     { label: 'Submitted', show: row => formatDate(row.createdAt) },
   ];
   return {
+    description: triage ? 'Review new requests and deliver approved equipment or software.' : 'Track decisions, repairs and deliveries.',
     title: triage ? 'IT requests' : 'My requests',
     actions: workspace.session.has('REQUEST_SUBMIT') ? [requestResource(workspace)] : [],
     table: records(columns, (query, page) => workspace.api.requestService.list(page, query['status'] as ItRequestStatus | ''), {
@@ -110,10 +111,6 @@ export const requestPage: PageLoader = async (workspace, id) => {
     }),
   }), 'primary'));
   const details: Detail[] = [
-    ['Status', badge(row.status)],
-    ['Next action', row.status === 'APPROVED'
-      ? nextAction.APPROVED + (equipment ? ' IT must assign equipment.' : ' IT must allocate a software seat.')
-      : nextAction[row.status]],
     ['Submitted', formatDate(row.createdAt)], ['Employee', row.employeeName],
     ['Equipment', row.assetId && triage ? link(row.assetTag, '/assets/' + row.assetId) : row.assetTag],
     ['Description', row.description], ['Decision reason', row.decisionReason],
@@ -122,5 +119,14 @@ export const requestPage: PageLoader = async (workspace, id) => {
   if (row.maintenanceStatus) details.push(['Repair progress', badge(row.maintenanceStatus)]);
   if (row.maintenanceId && session.has('MAINTENANCE_READ_ALL')) details.push(['Maintenance',
     link('View maintenance ticket', '/maintenance/' + row.maintenanceId)]);
-  return { title: row.title, description: kindLabels[row.kind], back: { label: 'Back to requests', to: '/requests' }, actions, details };
+  return {
+    title: row.title, description: kindLabels[row.kind],
+    guidance: {
+      status: row.status,
+      title: 'Next action',
+      message: row.status === 'APPROVED'
+        ? nextAction.APPROVED + (equipment ? ' IT must assign equipment.' : ' IT must allocate a software seat.')
+        : nextAction[row.status],
+    },
+    back: { label: 'Back to requests', to: '/requests' }, actions, details };
 };

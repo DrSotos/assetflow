@@ -1,10 +1,10 @@
-<div class="min-w-0 rounded-lg border bg-card">
+<div class="record-panel min-w-0 rounded-lg border bg-card" [attr.aria-busy]="pending()">
   @if (table().search || table().filters?.length || table().manualFilters?.length || table().primaryActions?.length || table().columnSettings) {
     <div class="border-b p-3 sm:p-4">
       <div class="record-toolbar flex flex-wrap items-center gap-2">
         @if (table().search; as label) {
           <form class="record-search flex w-full max-w-sm gap-2 sm:w-auto" (submit)="searchNow($event, searchInput.value)">
-            <input pInputText #searchInput class="af-input" type="text" [value]="query().search" placeholder="Search" [attr.aria-label]="label">
+            <input pInputText #searchInput class="af-input" type="text" [value]="query().search" [placeholder]="label" [attr.aria-label]="label">
             <button class="af-button shrink-0" type="submit" [attr.aria-label]="'Submit ' + label.toLowerCase()"><af-icon name="search" [size]="16"/></button>
           </form>
         }
@@ -33,7 +33,7 @@
         @if (table().manualFilters; as filters) {
           <form class="flex flex-wrap gap-2" (submit)="submitFilters($event)">
             @for (name of filters; track name) {
-              <input class="af-input w-auto" [name]="name" [attr.aria-label]="name === 'actionType' ? 'Action type' : 'Entity type'" [placeholder]="name === 'actionType' ? 'Action type' : 'Entity type'">
+              <input class="af-input w-auto" [name]="name" [value]="query()[name] || ''" [attr.aria-label]="name === 'actionType' ? 'Action type' : 'Entity type'" [placeholder]="name === 'actionType' ? 'Action type' : 'Entity type'">
             }
             <button class="af-button" type="submit">Apply filters</button>
           </form>
@@ -52,8 +52,17 @@
         }
         @if (filterCount()) { <button class="af-button" data-variant="link" type="button" (click)="clearFilters()">Clear filters</button> }
       </div>
+      @if (applied().length) {
+        <div class="filter-chips" role="group" aria-label="Applied filters">
+          @for (item of applied(); track item.key) {
+            <button type="button" [attr.aria-label]="'Remove ' + item.label + ' filter, ' + item.value"
+              (click)="remove(item.key)"><span>{{item.label}} · {{item.value}}</span><span aria-hidden="true">×</span></button>
+          }
+        </div>
+      }
     </div>
   }
+  @if (pending() && data()) { <div class="reloading" role="status" aria-label="Updating records"></div> }
   @if (pending() && !data()) {
     <div class="p-4" role="status" aria-label="Loading records"><div class="h-24 animate-pulse rounded-md bg-muted"></div></div>
   }
@@ -118,11 +127,15 @@
         </div>
       </div>
     } @else {
-      <div class="p-8 text-center"><h3 class="font-medium">No records found</h3><p class="mt-1 text-sm text-muted-foreground">Records that match your selection will appear here.</p></div>
+      <div class="empty-records">
+        <af-icon name="search" [size]="24"/>
+        <h3>No records found</h3>
+        <p>{{applied().length ? 'Remove a filter above to broaden the results.' : 'There are no records in this view yet.'}}</p>
+      </div>
     }
     @if (result.totalPages > 0) {
       <div class="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-sm sm:px-4">
-        <span>Page {{result.page + 1}} of {{result.totalPages}} · {{result.totalElements}} records</span>
+        <span aria-live="polite">Page {{result.page + 1}} of {{result.totalPages}} · {{result.totalElements}} records</span>
         <div class="flex gap-2">
           <button type="button" class="af-button" [disabled]="result.first" (click)="update({}, result.page - 1)">Previous</button>
           <button type="button" class="af-button" [disabled]="result.last" (click)="update({}, result.page + 1)">Next</button>

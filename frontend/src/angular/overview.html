@@ -1,0 +1,57 @@
+@if (data().people.length) {
+  <div class="panel workforce">
+    <dl>
+      @for (metric of data().people; track metric.label) {
+        <div>
+          <dt>{{metric.label}}</dt>
+          <dd><af-content [value]="metric.value"/></dd>
+        </div>
+      }
+    </dl>
+    @for (metric of data().people; track metric.label) {
+      @if (metric.detail) { <p>{{metric.detail}}</p> }
+    }
+  </div>
+}
+<dl class="follow">
+  @for (metric of data().followUp; track metric.label) {
+    <div class="panel">
+      <dt><af-icon [name]="metric.icon!" [size]="17"/>{{metric.label}}</dt>
+      <dd><af-content [value]="metric.value"/></dd>
+      @if (metric.detail) { <dd class="note">{{metric.detail}}</dd> }
+    </div>
+  }
+</dl>
+<div class="charts">
+  <section class="panel">
+    <h2>Assets by status</h2>
+    <div class="inventory">
+      <div class="ring" [style.background]="ring()">
+        <div><span>Total assets</span><strong><af-content [value]="data().total"/></strong></div>
+      </div>
+      <dl>
+        @for (item of data().stock; track item.label) {
+          <div class="legend">
+            <dt><i [style.background]="item.color"></i>{{item.label}}</dt>
+            <dd><af-content [value]="item.value"/></dd>
+          </div>
+        } @empty { <p>No status data</p> }
+      </dl>
+    </div>
+  </section>
+  <section class="panel">
+    <h2>Monthly assignments</h2>
+    @if (data().trend.length) {
+      <ol aria-label="Monthly assignment counts">
+        @for (item of data().trend; track item.month) {
+          <li [title]="item.month + ' · ' + item.count">
+            <div class="column">
+              <strong>{{item.count}}</strong><i [style.height]="9 * item.count / maximum() + 'rem'"></i>
+            </div>
+            <span>{{item.month}}</span>
+          </li>
+        }
+      </ol>
+    } @else { <p>No assignment activity yet.</p> }
+  </section>
+</div>
