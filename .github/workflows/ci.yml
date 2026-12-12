@@ -46,6 +46,11 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      - name: Generate a password for this disposable stack
+        run: |
+          password="Aa9!$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "ASSETFLOW_DEMO_PASSWORD=$password" >> "$GITHUB_ENV"
       - name: Build and start the isolated delivery stack
         run: docker compose --env-file .env.example -p assetflow-ci up --build -d --wait --wait-timeout 180
       - name: Verify the gateway and SPA entry points
@@ -62,25 +67,11 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3000/resource-planning | grep -q '<assetflow-root'
           curl --fail --silent --show-error http://127.0.0.1:3000/runtime-config.js | grep -Fq '"/api/v1"'
       - name: Test the packaged frontend and API in Chromium
-        id: browser_tests
-        run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            npm run test:e2e -- --trace on --reporter=list,html
-          else
-            npm run test:e2e
-          fi
+        # Authenticated traces contain tokens and request bodies. Keep CI output text-only.
+        run: npm run test:e2e -- --trace off --reporter=list
         working-directory: frontend
         env:
           ASSETFLOW_E2E_BASE_URL: http://127.0.0.1:3000
-          PLAYWRIGHT_HTML_OPEN: never
-      - name: Save browser test evidence
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (steps.browser_tests.outcome == 'success' || steps.browser_tests.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: assetflow-browser-report
-          path: frontend/playwright-report/
-          if-no-files-found: error
-          retention-days: 14
       - name: Save verified release images
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         shell: bash

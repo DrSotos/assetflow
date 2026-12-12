@@ -7,6 +7,7 @@ import com.assetflow.user.repository.RoleRepository;
 import com.assetflow.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -26,7 +27,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class DevSecuritySeedRunner implements CommandLineRunner {
 
-    private static final String DEV_PASSWORD = "AssetFlowDev!2026";
+    @Value("${ASSETFLOW_DEMO_PASSWORD:}")
+    private String demoPassword;
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -37,6 +39,10 @@ public class DevSecuritySeedRunner implements CommandLineRunner {
     public void run(String... args) {
         if (userRepository.count() > 0) {
             return;
+        }
+
+        if (demoPassword.isBlank()) {
+            throw new IllegalStateException("Set ASSETFLOW_DEMO_PASSWORD to seed a new development database");
         }
 
         createSeedUser("admin", "admin@assetflow.local", RoleName.SUPER_ADMIN);
@@ -54,7 +60,7 @@ public class DevSecuritySeedRunner implements CommandLineRunner {
         User user = new User();
         user.setUsername(username);
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(DEV_PASSWORD));
+        user.setPasswordHash(passwordEncoder.encode(demoPassword));
         user.setEnabled(true);
         user.setLocked(false);
         user.setRoles(Set.of(role));

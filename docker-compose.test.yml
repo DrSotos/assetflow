@@ -24,6 +24,7 @@ services:
       - cp -R /source/src /source/pom.xml . && exec mvn -B -Dmaven.test.skip=true spring-boot:run
     environment:
       SPRING_PROFILES_ACTIVE: dev
+      ASSETFLOW_DEMO_PASSWORD: ${ASSETFLOW_DEMO_PASSWORD:-}
       DB_URL: jdbc:postgresql://postgres:5432/assetflow_e2e
       POSTGRES_USER: assetflow_e2e
       POSTGRES_PASSWORD: local_e2e_only
